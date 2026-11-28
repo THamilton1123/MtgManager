@@ -38,7 +38,7 @@ class ScryfallDaoTest {
         criteria.setExactName(false);
         criteria.setOracleText("Draw \"two\" cards");
 
-        assertEquals("Urza o:\"Draw \\\"two\\\" cards\" not:digital", dao.buildQueryString(criteria));
+        assertEquals("Urza fo:\"Draw \\\"two\\\" cards\" not:digital", dao.buildQueryString(criteria));
     }
 
     @Test
@@ -100,13 +100,14 @@ class ScryfallDaoTest {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
         criteria.setFormat("Commander");
         criteria.setLegality("Not Legal");
-        criteria.setSetCode("lea");
-        criteria.setRarity("Rare");
+        criteria.setSetCodes(List.of("lea", "bro"));
+        criteria.setRarities(List.of("Rare", "Mythic"));
         criteria.setFlavorText("In the beginning");
         criteria.setArtistName("Christopher Rush");
         criteria.setLanguage("en");
 
-        String expected = "s:lea r:rare ft:\"In the beginning\" a:\"Christopher Rush\" lang:en -legal:commander not:digital";
+        String expected = "(s:lea OR s:bro) (r:rare OR r:mythic) ft:\"In the beginning\" a:\"Christopher Rush\" lang:en " +
+                "-legal:commander not:digital";
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 
@@ -119,7 +120,7 @@ class ScryfallDaoTest {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
         criteria.setName("Propaganda");
         criteria.setExactName(true);
-        criteria.setAllPrintings(true);
+        criteria.setUniqueMode("prints");
 
         JsonNode results = dao.searchScryfall(criteria);
 
@@ -134,7 +135,7 @@ class ScryfallDaoTest {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
         criteria.setName("Propaganda");
         criteria.setExactName(true);
-        criteria.setAllPrintings(false); // unique=cards
+        criteria.setUniqueMode("cards"); // unique=cards
 
         JsonNode results = dao.searchScryfall(criteria);
 
@@ -147,7 +148,7 @@ class ScryfallDaoTest {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
         criteria.setName("Propaganda");
         criteria.setManaCost("{2}{U}");
-        criteria.setAllPrintings(false);
+        criteria.setUniqueMode("cards");
 
         JsonNode results = dao.searchScryfall(criteria);
 
@@ -162,7 +163,7 @@ class ScryfallDaoTest {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
         criteria.setName("Propaganda");
         criteria.setExactName(true);
-        criteria.setAllPrintings(false);
+        criteria.setUniqueMode("cards");
 
         JsonNode searchResults = dao.searchScryfall(criteria);
         assertNotNull(searchResults);

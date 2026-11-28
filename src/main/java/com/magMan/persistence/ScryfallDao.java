@@ -3,7 +3,9 @@ package com.magMan.persistence;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.ScryfallSet;
 import com.magMan.util.PropertiesLoader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -13,19 +15,20 @@ import javax.ws.rs.client.ClientBuilder;
 import javax.ws.rs.client.WebTarget;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Properties;
+import java.util.*;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class ScryfallDao implements PropertiesLoader {
 
     private static final long MIN_DELAY_MS = 550; // Safe for Scryfall's 2 req/sec (500ms) search limit
     private static long lastRequestTime = 0;
+    private static final ReentrantLock rateLimitLock = new ReentrantLock();
 
     private final Logger logger = LogManager.getLogger(this.getClass());
     private final ObjectMapper mapper;
     private final Properties scryProps = loadProperties("/scryfall.properties");
-    private final String SCRY_URI = scryProps.getProperty("uri");
+    private final String SCRY_CARDS_URI = scryProps.getProperty("uri");
+    private final String SCRY_SETS_URI = scryProps.getProperty("setsUri");
 
     public ScryfallDao() {
         this.mapper = new ObjectMapper();
@@ -44,15 +47,46 @@ public class ScryfallDao implements PropertiesLoader {
             return null;
         }
 
-        String uniqueMode = criteria.isAllPrintings() ? "prints" : "cards";
+        String uniqueMode = isPresent(criteria.getUniqueMode())
+                ? criteria.getUniqueMode().trim().toLowerCase()
+                : "cards";
 
         Client client = ClientBuilder.newClient();
-        WebTarget target = client.target(SCRY_URI + "search")
+        WebTarget target = client.target(SCRY_CARDS_URI + "search")
                 .queryParam("q", query.replace("{", "%7B").replace("}", "%7D"))
+                .queryParam("unique", uniqueMode)
                 .queryParam("include_extras", criteria.isIncludeExtras())
-                .queryParam("unique", uniqueMode);
+                .queryParam("include_variations", criteria.isIncludeVariations())
+                .queryParam("include_multilingual", criteria.isIncludeMultilingual())
+                .queryParam("order", "name");
 
         return executeAndExtractDataNode(target);
+    }
+
+    /**
+     *
+     * @return
+     */
+    public List<ScryfallSet> getAllSets() {
+        List<ScryfallSet> sets = new ArrayList<>();
+        Client client = ClientBuilder.newClient();
+        WebTarget target = client.target(SCRY_SETS_URI);
+
+        JsonNode dataNode = executeAndExtractDataNode(target);
+        if (dataNode != null && dataNode.isArray()) {
+            for (JsonNode node: dataNode) {
+                try {
+                    ScryfallSet set = mapper.treeToValue(node, ScryfallSet.class);
+                    if (!set.isSetDigital()) {
+                        sets.add(set);
+                    }
+                } catch (Exception e) {
+                    logger.error("Failed to parse ScryfallSet: {}", e.getMessage(), e);
+                }
+            }
+        }
+        sets.sort(Comparator.comparing(ScryfallSet::getSetName, String.CASE_INSENSITIVE_ORDER));
+        return sets;
     }
 
     /**
@@ -65,7 +99,7 @@ public class ScryfallDao implements PropertiesLoader {
             return null;
         }
         Client client = ClientBuilder.newClient();
-        WebTarget target = client.target(SCRY_URI + uuid.trim());
+        WebTarget target = client.target(SCRY_CARDS_URI + uuid.trim());
         return executeAndExtractDataNode(target);
     }
 
@@ -93,16 +127,37 @@ public class ScryfallDao implements PropertiesLoader {
         }
 
         // 2. Set & Rarity
-        if (isPresent(criteria.getSetCode())) {
-            terms.add("s:" + criteria.getSetCode().trim());
+        if (criteria.getSetCodes() != null &&  !criteria.getSetCodes().isEmpty()) {
+            List<String> setTerms = new ArrayList<>();
+            for (String code :  criteria.getSetCodes()) {
+                if (isPresent(code)) {
+                    setTerms.add("s:" + code.trim());
+                }
+            }
+            if (setTerms.size() == 1) {
+                terms.add(setTerms.get(0));
+            } else if (setTerms.size() > 1) {
+                terms.add("(" + String.join(" OR ", setTerms) + ")");
+            }
         }
-        if (isPresent(criteria.getRarity())) {
-            terms.add("r:" + criteria.getRarity().trim().toLowerCase());
+
+        if (criteria.getRarities() != null && !criteria.getRarities().isEmpty()) {
+            List<String> rarityTerms = new ArrayList<>();
+            for (String r : criteria.getRarities()) {
+                if (isPresent(r)) {
+                    rarityTerms.add("r:" + r.trim().toLowerCase());
+                }
+            }
+            if (rarityTerms.size() == 1) {
+                terms.add(rarityTerms.get(0));
+            } else if (rarityTerms.size() > 1) {
+                terms.add("(" + String.join(" OR ", rarityTerms) + ")");
+            }
         }
 
         // 3. Oracle Text, Flavor Text, Artist, Language
         if (isPresent(criteria.getOracleText())) {
-            terms.add("o:\"" + escapeQuotes(criteria.getOracleText()) + "\"");
+            terms.add("fo:\"" + escapeQuotes(criteria.getOracleText()) + "\"");
         }
         if (isPresent(criteria.getFlavorText())) {
             terms.add("ft:\"" + escapeQuotes(criteria.getFlavorText()) + "\"");
@@ -202,50 +257,75 @@ public class ScryfallDao implements PropertiesLoader {
 
     /**
      *
-     * @param target
+     * @param initialTarget
      * @return
      */
-    private JsonNode executeAndExtractDataNode(WebTarget target) {
-        enforceRateLimit();
+    private JsonNode executeAndExtractDataNode(WebTarget initialTarget) {
+        Client client = ClientBuilder.newClient();
+        ArrayNode combinedData = mapper.createArrayNode();
+        String nextUrl = initialTarget.getUri().toString();
+
         try {
-            Response response = target.request(MediaType.APPLICATION_JSON)
-                    .header("User-Agent", "magMan/1.0 (thamilton12; simple collection browser)")
-                    .get();
+            while (nextUrl != null) {
+                enforceRateLimit();
+                WebTarget currentTarget = client.target(nextUrl);
+                Response response = currentTarget.request(MediaType.APPLICATION_JSON)
+                        .header("User-Agent", "magMan/1.0 (thamilton12; simple collection browser)")
+                        .get();
 
-            if (response.getStatus() == 200) {
-                String body = response.readEntity(String.class);
-                JsonNode rootNode = mapper.readTree(body);
-                String objectType = rootNode.path("object").asText();
+                if (response.getStatus() == 200) {
+                    String body = response.readEntity(String.class);
+                    JsonNode rootNode = mapper.readTree(body);
+                    String objectType = rootNode.path("object").asText();
 
-                if ("list".equals(objectType)) {
-                    JsonNode dataArrayNode = rootNode.get("data");
-                    if (dataArrayNode != null && dataArrayNode.isArray()) {
-                        return dataArrayNode;
+                    if ("list".equals(objectType)) {
+                        JsonNode dataArrayNode = rootNode.get("data");
+                        if (dataArrayNode != null && dataArrayNode.isArray()) {
+                            combinedData.addAll((ArrayNode) dataArrayNode);
+                        }
+
+                        if (rootNode.path("has_more").asBoolean(false) && rootNode.hasNonNull("next_page")) {
+                            nextUrl = rootNode.get("next_page").asText();
+                        } else {
+                            nextUrl = null;
+                        }
+                    } else if ("card".equals(objectType)) {
+                        combinedData.add(rootNode);
+                        nextUrl = null;
+                    } else {
+                        nextUrl = null;
                     }
-                } else if ("card".equals(objectType)) {
-                    return mapper.createArrayNode().add(rootNode);
+                } else {
+                    nextUrl = null;
                 }
             }
         } catch (Exception e) {
             logger.error("Failed to retrieve or parse data from Scryfall: {}", e.getMessage(), e);
         }
-        return null;
+
+        return combinedData.isEmpty() ? null : combinedData;
     }
+
 
     /**
      *
      */
-    private synchronized void enforceRateLimit() {
-        long now = System.currentTimeMillis();
-        long elapsed = now - lastRequestTime;
-        if (elapsed < MIN_DELAY_MS) {
-            try {
-                Thread.sleep(MIN_DELAY_MS - elapsed);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+    private static void enforceRateLimit() {
+        rateLimitLock.lock();
+        try {
+            long now = System.currentTimeMillis();
+            long elapsed = now - lastRequestTime;
+            if (elapsed < MIN_DELAY_MS) {
+                try {
+                    Thread.sleep(MIN_DELAY_MS - elapsed);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
+            lastRequestTime = System.currentTimeMillis();
+        } finally {
+            rateLimitLock.unlock();
         }
-        lastRequestTime = System.currentTimeMillis();
     }
 
     /**
