@@ -1,0 +1,142 @@
+/* === Dark Slate & Burnished Gold MTG Theme === */
+
+body {
+    background-color: #16191d;
+    color: #e4e6eb;
+    padding-bottom: 40px;
+}
+
+h1, h2, h3, h4, .navbar-brand {
+    font-family: 'Cinzel', Georgia, serif;
+    color: #d4af37;
+    letter-spacing: 0.5px;
+}
+
+/* Navbar Gold Accent */
+.navbar-inverse {
+    background-color: #101216;
+    border-bottom: 2px solid #8a7038;
+    border-radius: 0;
+}
+
+.navbar-inverse .navbar-brand {
+    color: #d4af37 !important;
+    font-weight: 700;
+}
+
+.navbar-inverse .navbar-nav > li > a {
+    color: #e4e6eb;
+    font-weight: 600;
+}
+
+.navbar-inverse .navbar-nav > li > a:hover {
+    color: #d4af37;
+}
+
+/* Filter Option Panels (Search In / Unique) */
+.mtg-filter-box {
+    background-color: #21252b;
+    border: 1px solid #8a7038;
+    border-radius: 6px;
+    padding: 12px 18px;
+    margin-bottom: 0;
+}
+
+/* Burnished Gold Primary Buttons */
+.btn-primary {
+    background-color: #b8913b;
+    border-color: #967328;
+    color: #101216;
+    font-weight: 700;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: #d4af37;
+    border-color: #b8913b;
+    color: #101216;
+}
+
+/* Responsive Input & Dropdown Widths */
+.mtg-input-wide {
+    width: 450px !important;
+    max-width: 100%;
+}
+
+.mtg-dropdown-wide {
+    width: 350px;
+    max-width: 100%;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.mtg-dropdown-med {
+    width: 220px;
+    max-width: 100%;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Dark Theme Overrides for jQuery DataTables on results.jsp */
+table.dataTable tbody tr {
+    background-color: #1e2228 !important;
+    color: #e4e6eb;
+}
+
+table.dataTable.display tbody tr.odd {
+    background-color: #252a32 !important;
+}
+
+table.dataTable.display tbody tr:hover {
+    background-color: #2f3540 !important;
+}
+
+table.dataTable tbody td {
+    border-top: 1px solid #383e48 !important;
+    vertical-align: middle;
+}
+
+#cardTable thead th {
+    position: sticky;
+    top: 0;
+    background-color: #101216 !important;
+    color: #d4af37;
+    border-bottom: 2px solid #8a7038 !important;
+    z-index: 100;
+}
+
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_filter,
+.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_paginate {
+    color: #cfd3da !important;
+    margin: 10px 0;
+}
+
+.dataTables_wrapper select,
+.dataTables_wrapper input {
+    background-color: #21252b;
+    color: #e4e6eb;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 3px 6px;
+}
+
+/* Card Image & Action Form Layout in Results */
+.card-cell-layout {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.card-art-img {
+    width: 210px;
+    max-width: 100%;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+}
