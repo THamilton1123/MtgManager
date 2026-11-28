@@ -16,11 +16,13 @@ import javax.ws.rs.client.WebTarget;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import java.util.*;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class ScryfallDao implements PropertiesLoader {
 
     private static final long MIN_DELAY_MS = 550; // Safe for Scryfall's 2 req/sec (500ms) search limit
     private static long lastRequestTime = 0;
+    private static final ReentrantLock rateLimitLock = new ReentrantLock();
 
     private final Logger logger = LogManager.getLogger(this.getClass());
     private final ObjectMapper mapper;
@@ -308,17 +310,22 @@ public class ScryfallDao implements PropertiesLoader {
     /**
      *
      */
-    private synchronized void enforceRateLimit() {
-        long now = System.currentTimeMillis();
-        long elapsed = now - lastRequestTime;
-        if (elapsed < MIN_DELAY_MS) {
-            try {
-                Thread.sleep(MIN_DELAY_MS - elapsed);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+    private static void enforceRateLimit() {
+        rateLimitLock.lock();
+        try {
+            long now = System.currentTimeMillis();
+            long elapsed = now - lastRequestTime;
+            if (elapsed < MIN_DELAY_MS) {
+                try {
+                    Thread.sleep(MIN_DELAY_MS - elapsed);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
+            lastRequestTime = System.currentTimeMillis();
+        } finally {
+            rateLimitLock.unlock();
         }
-        lastRequestTime = System.currentTimeMillis();
     }
 
     /**
