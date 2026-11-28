@@ -2,6 +2,7 @@
 
 <html>
 <c:import url="/head.jsp" />
+<div class="container">
 <body>
 
 <c:choose>
@@ -238,4 +239,5 @@
 </script>
 
 </body>
+</div>
 </html>
