@@ -21,6 +21,8 @@ public class Card {
     @GeneratedValue(strategy= GenerationType.AUTO, generator="native")
     @GenericGenerator(name="native",strategy="native")
     private int id;
+    @Column(name="cardOwnerId")
+    private String ownerId;
     @Column(name="cardName")
     private String cardName;
     @Column(name="cardCmc")
@@ -94,6 +96,24 @@ public class Card {
      */
     public void setId(int id) {
         this.id = id;
+    }
+
+    /**
+     * Gets owner id.
+     *
+     * @return the owner id
+     */
+    public String getOwnerId() {
+        return ownerId;
+    }
+
+    /**
+     * Sets owner id.
+     *
+     * @param ownerId the owner id
+     */
+    public void setOwnerId(String ownerId) {
+        this.ownerId = ownerId;
     }
 
     /**
