@@ -38,8 +38,32 @@ h1, h2, h3, h4, .navbar-brand {
     background-color: #21252b;
     border: 1px solid #8a7038;
     border-radius: 6px;
-    padding: 12px 18px;
-    margin-bottom: 0;
+    padding: 14px 20px;
+    margin-bottom: 20px;
+}
+
+/* Dark Slate Text Inputs & Faded White Placeholders */
+.form-control {
+    background-color: #262b33;
+    border: 1px solid #484f5c;
+    color: #e4e6eb;
+}
+
+/* Gold focus glow for Bootswatch Slate inputs */
+.form-control:focus {
+    border-color: #d4af37;
+    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.25);
+}
+
+.form-control::placeholder {
+    color: rgba(228, 230, 235, 0.5);
+    opacity: 1;
+}
+
+/* Dark Checkbox with White Checkmark */
+input[type="checkbox"] {
+    accent-color: #262b33;
+    color-scheme: dark;
 }
 
 /* Burnished Gold Primary Buttons with 3D Sheen */
@@ -96,6 +120,47 @@ h1, h2, h3, h4, .navbar-brand {
     color: #ffffff;
 }
 
+/* Prominent Glossy 3D Pill Toggles */
+.mtg-pill {
+    position: relative;
+    margin: 0;
+    cursor: pointer;
+}
+
+.mtg-pill input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.mtg-pill span {
+    display: inline-block;
+    padding: 6px 14px;
+    font-size: 0.98em;
+    font-weight: 600;
+    color: #e4e6eb;
+    background-color: #262b33;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.25));
+    border: 1px solid #555e6d;
+    border-radius: 20px;
+    user-select: none;
+    transition: all 0.15s ease-in-out;
+}
+
+.mtg-pill:hover span {
+    border-color: #d4af37;
+    color: #ffffff;
+}
+
+.mtg-pill input:checked + span {
+    background-color: #b8913b;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.16));
+    border-color: #f0cb54;
+    color: #101216;
+    font-weight: 700;
+    box-shadow: 0 0 10px rgba(212, 175, 55, 0.45);
+}
+
 /* Responsive Input & Dropdown Widths */
 .mtg-input-wide {
     width: 450px !important;
@@ -118,6 +183,37 @@ h1, h2, h3, h4, .navbar-brand {
     display: flex;
     justify-content: space-between;
     align-items: center;
+}
+
+/* Full-width dropdown button inside grid columns */
+.mtg-dropdown-full {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.mtg-dropdown-full > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Consolidate inline styles from your dropdown menus */
+.multi-select-menu {
+    padding: 8px 14px;
+    min-width: 260px;
+    max-width: 90vw;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.multi-select-menu label {
+    font-weight: normal;
+    cursor: pointer;
+    display: block;
+    margin-bottom: 4px;
 }
 
 /* Turn Black Scryfall Set Icons into Burnished Gold */
@@ -150,13 +246,58 @@ table.dataTable tbody td {
     vertical-align: middle;
 }
 
-#cardTable thead th {
+/* Shared Sticky Behavior for Results Table Header & Index Control Bar */
+#cardTable thead th,
+.mtg-sticky-bar {
     position: sticky;
     top: 0;
+    z-index: 1020;
+    border-bottom: 2px solid #8a7038 !important;
+}
+
+/* Results Table Header Specifics */
+#cardTable thead th {
     background-color: #101216 !important;
     color: #d4af37;
-    border-bottom: 2px solid #8a7038 !important;
-    z-index: 100;
+}
+
+/* Index Control Bar Specifics (pairs with .mtg-filter-box) */
+.mtg-sticky-bar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    background-color: #101216;
+    border: 2px solid #d4af37;
+    border-radius: 6px;
+    padding: 12px 20px;
+    margin-bottom: 22px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.85);
+}
+
+.mtg-bar-section {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Subtle vertical divider between sections on wide screens */
+.mtg-bar-section + .mtg-bar-section {
+    border-left: 1px solid #383e48;
+    padding-left: 18px;
+}
+
+.mtg-bar-label {
+    font-family: 'Cinzel', Georgia, serif;
+    font-weight: 700;
+    font-size: 1.05em;
+    color: #d4af37;
+    margin-right: 4px;
+    letter-spacing: 0.5px;
 }
 
 .dataTables_wrapper .dataTables_length,
@@ -174,6 +315,44 @@ table.dataTable tbody td {
     border: 1px solid #555;
     border-radius: 4px;
     padding: 3px 6px;
+}
+
+/* Dark Slate & Burnished Gold DataTables Pagination */
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+    color: #e4e6eb !important;
+    background: #262b33 !important;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.22)) !important;
+    border: 1px solid #484f5c !important;
+    border-radius: 4px;
+    margin-left: 4px;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+    color: #ffffff !important;
+    background: #303640 !important;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.18)) !important;
+    border-color: #d4af37 !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+    color: #101216 !important;
+    font-weight: 700;
+    background: #b8913b !important;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.2), rgba(0, 0, 0, 0.16)) !important;
+    border-color: #d4af37 !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover {
+    color: #6c7583 !important;
+    background: #1a1d22 !important;
+    background-image: none !important;
+    border-color: #2f3540 !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .ellipsis {
+    color: #e4e6eb;
 }
 
 /* Fix DataTables Sorted Column Shading */
