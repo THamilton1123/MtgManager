@@ -1,132 +1,124 @@
 <%@include file="taglib.jsp" %>
 <c:set var="title" value="Search Results" />
+
+<html>
 <c:import url="/head.jsp" />
+<body>
 
-<style>
-    /* Keeps the header row stuck to the top of the screen when scrolling */
-    #cardTable thead th {
-        position: sticky;
-        top: 0;
-        background-color: #ffffff; /* Gives headers a solid background color so content doesn't bleed underneath */
-        z-index: 100;              /* Forces headers to float over images while scrolling */
-        box-shadow: 0 2px 2px -1px rgba(0,0,0,0.15); /* Adds a subtle shadow separating it from scrolling rows */
-    }
+<!-- Responsive Navigation Bar -->
+<nav class="navbar navbar-inverse">
+    <div class="container-fluid">
+        <div class="navbar-header">
+            <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#results-nav" aria-expanded="false">
+                <span class="sr-only">Toggle navigation</span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+            </button>
+            <a class="navbar-brand" href="${pageContext.request.contextPath}/">MTG Manager</a>
+        </div>
 
-    .results-header {
-        display: flex;
-        align-items: center;
-        gap: 30px;              /* Controls the space between Home and Log Out */
-        padding-right: 250px;   /* Keeps your reserved space on the right */
-        margin: 15px 0;
-    }
+        <div class="collapse navbar-collapse" id="results-nav">
+            <ul class="nav navbar-nav navbar-right">
+                <li><a href="${pageContext.request.contextPath}/">Home</a></li>
+                <li><a href="${pageContext.request.contextPath}/logOut">Log Out</a></li>
+            </ul>
+        </div>
+    </div>
+</nav>
 
-    .results-header h2 {
-        margin: 0 auto 0 0;     /* Pushes the links all the way to the right */
-    }
+<div class="container-fluid">
+    <h2 style="margin-top: 0; margin-bottom: 20px;">${searchLocation} Search Results (${cards.size()})</h2>
 
-    .nav-link {
-        font-size: 1.1em;
-        font-weight: bold;
-    }
+    <div class="table-responsive">
+        <table id="cardTable" class="display table table-hover" cellspacing="0" width="100%">
+            <thead>
+            <tr>
+                <c:if test="${searchLocation == 'Your Collection'}">
+                    <th>DB ID</th>
+                </c:if>
+                <th>Card Image</th>
+                <th>ScryFall UUID</th>
+                <th>Card Name</th>
+                <th>Card CMC</th>
+                <th>Card Type</th>
+                <c:if test="${searchLocation == 'Your Collection'}">
+                    <th>Card Quantity</th>
+                </c:if>
+                <th>Card Rulings</th>
+            </tr>
+            </thead>
+            <tbody>
+            <c:forEach items="${cards}" var="card">
+                <tr>
+                    <c:if test="${searchLocation == 'Your Collection'}">
+                        <td>${card.id}</td>
+                    </c:if>
+                    <td>
+                        <div class="card-cell-layout">
+                            <img src="${card.imageUrl}" alt="${card.cardName}" class="card-art-img">
 
-</style>
+                            <div class="card-actions-col">
+                                <form action="UpdateCollection" method="post" class="card-action-box"
+                                      onsubmit="return confirm('Add ' + this.quantity.value + ' copy/copies of ' + this.cardName.value + ' to your collection?');">
+                                    <input type="hidden" name="cardName" value="${card.cardName}">
+                                    <input type="hidden" name="cardCmc" value="${card.cardCmc}">
+                                    <input type="hidden" name="cardType" value="${card.cardType}">
+                                    <input type="hidden" name="imageUrl" value="${card.imageUrl}">
+                                    <input type="hidden" name="scryfallUuid" value="${card.scryfallUuid}">
+
+                                    <label for="add-qty-${card.scryfallUuid}" style="margin: 0; font-size: 0.9em;">Add Qty:</label>
+                                    <input type="number" id="add-qty-${card.scryfallUuid}" name="quantity" value="1" min="1"
+                                           class="form-control input-sm" style="width: 75px;" required>
+
+                                    <button type="submit" name="action" value="add" class="btn btn-success btn-sm">Add</button>
+                                </form>
+
+                                <c:if test="${searchLocation == 'Your Collection'}">
+                                    <form action="UpdateCollection" method="post" class="card-action-box remove-box"
+                                          onsubmit="return confirm('Are you sure you want to remove ' + this.quantity.value + ' copy/copies of ' + this.cardName.value + '?');">
+                                        <input type="hidden" name="cardId" value="${card.id}">
+                                        <input type="hidden" name="cardName" value="${card.cardName}">
+                                        <input type="hidden" name="scryfallUuid" value="${card.scryfallUuid}">
+
+                                        <label for="remove-qty-${card.id}" style="margin: 0; font-size: 0.9em;">Remove Qty:</label>
+                                        <input type="number" id="remove-qty-${card.id}" name="quantity" value="1" min="1" max="${card.cardQuantity}"
+                                               class="form-control input-sm" style="width: 75px;" required>
+
+                                        <button type="submit" name="action" value="remove" class="btn btn-danger btn-sm">Remove</button>
+                                    </form>
+                                </c:if>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${card.scryfallUuid}</td>
+                    <td><strong>${card.cardName}</strong></td>
+                    <td>${card.cardCmc}</td>
+                    <td>${card.cardType}</td>
+                    <c:if test="${searchLocation == 'Your Collection'}">
+                        <td>${card.cardQuantity}</td>
+                    </c:if>
+                    <td>
+                        <ul style="padding-left: 18px; margin-bottom: 0;">
+                            <c:forEach items="${card.rulings}" var="ruling">
+                                <li style="margin-bottom: 6px;"><strong>${ruling.rulingDate}:</strong><br/>${ruling.rulingText}</li>
+                            </c:forEach>
+                        </ul>
+                    </td>
+                </tr>
+            </c:forEach>
+            </tbody>
+        </table>
+    </div>
+</div>
 
 <script type="text/javascript" class="init">
-    $(document).ready( function () {
+    $(document).ready(function () {
         $('#cardTable').DataTable({
             "dom": '<"top"lp>rt<"bottom"lp><"clear">'
         });
-    } );
+    });
 </script>
-
-<html>
-<body>
-
-<div class="container-fluid">
-    <header class="results-header">
-        <h2>${searchLocation} Search Results (${cards.size()}): </h2>
-        <a class="nav-link" href="${pageContext.request.contextPath}/">Home</a>
-        <a class="nav-link" href="${pageContext.request.contextPath}/logOut">Log Out</a>
-    </header>
-    <table id="cardTable" class="display" cellspacing="0" width="100%">
-        <thead>
-        <tr>
-            <c:if test="${searchLocation == 'Your Collection'}">
-                <th>DB ID</th>
-            </c:if>
-            <th>Card Image</th>
-            <th>ScryFall UUID</th>
-            <th>Card Name</th>
-            <th>Card CMC</th>
-            <th>Card Type</th>
-            <c:if test="${searchLocation == 'Your Collection'}">
-                <th>Card Quantity</th>
-            </c:if>
-            <th>Card Rulings</th>
-        </tr>
-        </thead>
-        <tbody>
-        <c:forEach items="${cards}" var="card">
-            <tr>
-                <c:if test="${searchLocation == 'Your Collection'}">
-                    <td>${card.id}</td>
-                </c:if>
-                <td>
-                    <div style="display: flex; align-items: center; gap: 15px;">
-                        <img src="${card.imageUrl}" alt="${card.cardName}" width="225">
-
-                        <div style="display: flex; flex-direction: column; gap: 25px;">
-                            <form action="UpdateCollection" method="post"
-                                  onsubmit="return confirm('Add ' + this.quantity.value + ' copy/copies of ' + this.cardName.value + ' to your collection?');"
-                                  style="display: flex; flex-direction: column; gap: 5px; margin: 0;">
-                                <input type="hidden" name="cardName" value="${card.cardName}">
-                                <input type="hidden" name="cardCmc" value="${card.cardCmc}">
-                                <input type="hidden" name="cardType" value="${card.cardType}">
-                                <input type="hidden" name="imageUrl" value="${card.imageUrl}">
-                                <input type="hidden" name="scryfallUuid" value="${card.scryfallUuid}">
-
-                                <label for="add-qty-${card.cardName}" style="margin: 0; font-size: 0.9em;">Add Qty:</label>
-                                <input type="number" id="add-qty-${card.cardName}" name="quantity" value="1" min="1" style="width: 65px;" required>
-
-                                <button type="submit" name="action" value="add">Add</button>
-                            </form>
-
-                            <c:if test="${searchLocation == 'Your Collection'}">
-                                <form action="UpdateCollection" method="post"
-                                      onsubmit="return confirm('Are you sure you want to remove ' + this.quantity.value + ' copy/copies of ' + this.cardName.value + '?');"
-                                      style="display: flex; flex-direction: column; gap: 5px; margin: 0; padding-top: 15px; border-top: 1px solid #ccc;">
-                                    <input type="hidden" name="cardId" value="${card.id}">
-                                    <input type="hidden" name="cardName" value="${card.cardName}">
-                                    <input type="hidden" name="scryfallUuid" value="${card.scryfallUuid}">
-
-                                    <label for="remove-qty-${card.id}" style="margin: 0; font-size: 0.9em;">Remove Qty:</label>
-                                    <input type="number" id="remove-qty-${card.id}" name="quantity" value="1" min="1" max="${card.cardQuantity}" style="width: 65px;" required>
-
-                                    <button type="submit" name="action" value="remove">Remove</button>
-                                </form>
-                            </c:if>
-                        </div>
-                    </div>
-                </td>
-                <td>${card.scryfallUuid}</td>
-                <td>${card.cardName}</td>
-                <td>${card.cardCmc}</td>
-                <td>${card.cardType}</td>
-                <c:if test="${searchLocation == 'Your Collection'}">
-                    <td>${card.cardQuantity}</td>
-                </c:if>
-                <td>
-                    <ul>
-                        <c:forEach items="${card.rulings}" var="ruling">
-                            <li>${ruling.rulingDate}:<br/>${ruling.rulingText}</li>
-                        </c:forEach>
-                    </ul>
-                </td>
-            </tr>
-        </c:forEach>
-        </tbody>
-    </table>
-</div>
 
 </body>
 </html>

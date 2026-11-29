@@ -42,19 +42,58 @@ h1, h2, h3, h4, .navbar-brand {
     margin-bottom: 0;
 }
 
-/* Burnished Gold Primary Buttons */
+/* Burnished Gold Primary Buttons with 3D Sheen */
 .btn-primary {
     background-color: #b8913b;
-    border-color: #967328;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.18));
+    border-color: #8a6922;
     color: #101216;
     font-weight: 700;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .btn-primary:hover,
 .btn-primary:focus {
     background-color: #d4af37;
-    border-color: #b8913b;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.12));
+    border-color: #9e7a28;
     color: #101216;
+}
+
+/* MTG Forest-Green Add Buttons */
+.btn-success {
+    background-color: #268a53;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.22));
+    border-color: #165934;
+    color: #ffffff;
+    font-weight: 700;
+    text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.4);
+}
+
+.btn-success:hover,
+.btn-success:focus {
+    background-color: #1d6f42;
+    background-image: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.28));
+    border-color: #12472a;
+    color: #ffffff;
+}
+
+/* MTG Mountain-Red Remove Buttons */
+.btn-danger {
+    background-color: #d3202a;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.22));
+    border-color: #96131a;
+    color: #ffffff;
+    font-weight: 700;
+    text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.4);
+}
+
+.btn-danger:hover,
+.btn-danger:focus {
+    background-color: #b51922;
+    background-image: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.28));
+    border-color: #7d0f15;
+    color: #ffffff;
 }
 
 /* Responsive Input & Dropdown Widths */
@@ -79,6 +118,17 @@ h1, h2, h3, h4, .navbar-brand {
     display: flex;
     justify-content: space-between;
     align-items: center;
+}
+
+/* Turn Black Scryfall Set Icons into Burnished Gold */
+.multi-select-menu img {
+    filter:
+        invert(75%)
+        sepia(56%)
+        saturate(580%)
+        hue-rotate(5deg)
+        brightness(96%)
+        contrast(92%);
 }
 
 /* Dark Theme Overrides for jQuery DataTables on results.jsp */
@@ -126,17 +176,56 @@ table.dataTable tbody td {
     padding: 3px 6px;
 }
 
+/* Fix DataTables Sorted Column Shading */
+table.dataTable.display tbody tr.odd > .sorting_1,
+table.dataTable.order-column.stripe tbody tr.odd > .sorting_1 {
+    background-color: #2c323b !important;
+}
+
+table.dataTable.display tbody tr.even > .sorting_1,
+table.dataTable.order-column.stripe tbody tr.even > .sorting_1 {
+    background-color: #232830 !important;
+}
+
+table.dataTable.display tbody tr:hover > .sorting_1,
+table.dataTable.order-column.hover tbody tr:hover > .sorting_1 {
+    background-color: #363d49 !important;
+}
+
 /* Card Image & Action Form Layout in Results */
 .card-cell-layout {
     display: flex;
     align-items: center;
-    gap: 15px;
-    flex-wrap: wrap;
+    gap: 18px;
+    flex-wrap: nowrap;
 }
 
 .card-art-img {
     width: 210px;
-    max-width: 100%;
+    flex-shrink: 0;
     border-radius: 10px;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+
+.card-actions-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 28px;
+    min-width: 95px;
+}
+
+.card-action-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 10px;
+    background-color: #16191d;
+    border: 1px solid #383e48;
+    border-radius: 6px;
+}
+
+.card-action-box.remove-box {
+    border-color: #5c2b29;
 }
