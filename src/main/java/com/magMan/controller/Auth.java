@@ -99,6 +99,7 @@ public class Auth extends HttpServlet implements PropertiesLoader {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         String authCode = req.getParameter("code");
         String userName = null;
+        String cardOwnerId = null;
 
         if (authCode == null) {
             //TO DO forward to an error page or back to the login
@@ -109,8 +110,15 @@ public class Auth extends HttpServlet implements PropertiesLoader {
             HttpRequest authRequest = buildAuthRequest(authCode);
             try {
                 TokenResponse tokenResponse = getToken(authRequest);
-                userName = validate(tokenResponse, resp);
-                req.getSession().setAttribute("userName", userName);
+                DecodedJWT jwt = validate(tokenResponse, resp);
+                if (jwt != null) {
+                    userName = jwt.getClaim("cognito:username").asString();
+                    cardOwnerId = jwt.getSubject();
+                    req.getSession().setAttribute("userName", userName);
+                    req.getSession().setAttribute("cardOwnerId", cardOwnerId);
+                } else {
+                    return;
+                }
             } catch (IOException e) {
                 logger.error("Error getting or validating the token: " + e.getMessage(), e);
                 //TO DO forward to an error page
@@ -141,13 +149,14 @@ public class Auth extends HttpServlet implements PropertiesLoader {
 
         response = client.send(authRequest, HttpResponse.BodyHandlers.ofString());
 
-
-        logger.debug("Response headers: " + response.headers().toString());
-        logger.debug("Response body: " + response.body().toString());
+        // Uncomment the below loggers for debugging only.
+        // They log very sensitive information.
+        //logger.debug("Response headers: " + response.headers().toString());
+        //logger.debug("Response body: " + response.body().toString());
 
         ObjectMapper mapper = new ObjectMapper();
         TokenResponse tokenResponse = mapper.readValue(response.body().toString(), TokenResponse.class);
-        logger.debug("Id token: " + tokenResponse.getIdToken());
+        //logger.debug("Id token: " + tokenResponse.getIdToken());
 
         return tokenResponse;
 
@@ -160,7 +169,7 @@ public class Auth extends HttpServlet implements PropertiesLoader {
      * @return
      * @throws IOException
      */
-    private String validate(TokenResponse tokenResponse, HttpServletResponse resp) throws IOException {
+    private DecodedJWT validate(TokenResponse tokenResponse, HttpServletResponse resp) throws IOException {
         ObjectMapper mapper = new ObjectMapper();
         CognitoTokenHeader tokenHeader = mapper.readValue(CognitoJWTParser.getHeader(tokenResponse.getIdToken()).toString(), CognitoTokenHeader.class);
 
@@ -218,12 +227,14 @@ public class Auth extends HttpServlet implements PropertiesLoader {
         String userName = jwt.getClaim("cognito:username").asString();
         logger.debug("here's the user's username: {}", userName);
 
-        logger.debug("here are all the available claims: {}", jwt.getClaims());
+        // Un-comment the below logger for debugging, otherwise, leave it.
+        // It logs sensitive information (all claims).
+        //logger.debug("here are all the available claims: {}", jwt.getClaims());
 
         // TO DO decide what you want to do with the info!
         // for now, I'm just returning username for display back to the browser
 
-        return userName;
+        return jwt;
     }
 
     /** Create the auth url and use it to build the request.
