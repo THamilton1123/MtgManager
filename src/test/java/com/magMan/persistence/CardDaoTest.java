@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -50,10 +51,12 @@ class CardDaoTest {
     void insertSuccess() {
         Card cardToInsert = new Card("Static Orb", 3, "Artifact", 1);
         cardToInsert.setScryfallUuid("FakeScryfallUuid");
+        cardToInsert.setOwnerId("FakeOwnerId");
         int insertedCardId = cardDao.insert(cardToInsert);
         assertNotEquals(0, insertedCardId);
         Card insertedCard = cardDao.getById(insertedCardId);
         assertEquals("Static Orb", insertedCard.getCardName());
+        assertEquals("FakeOwnerId", insertedCard.getOwnerId());
         assertEquals(cardToInsert, insertedCard);
     }
 
@@ -111,6 +114,45 @@ class CardDaoTest {
         List<Card> cards = cardDao.getByPropertyLike("cardName", "in");
         assertEquals(3, cards.size());
         assertTrue(cards.containsAll(List.of(solRing, tinker, weldingJar)));
+    }
+
+    @Test
+    void getByPropertiesEqualSuccess() {
+        Card counterspell = cardDao.getById(1);
+        List<Card> cards = cardDao.getByPropertiesEqual(
+                Map.of(
+                        "ownerId", counterspell.getOwnerId(),
+                        "scryfallUuid", counterspell.getScryfallUuid()
+                )
+        );
+        assertEquals(1, cards.size());
+        assertEquals(counterspell, cards.get(0));
+    }
+
+    @Test
+    void getByPropertiesEqualAndLikeSuccess() {
+        Card solRing = cardDao.getById(2);
+        List<Card> cards = cardDao.getByPropertiesEqualAndLike(
+                Map.of(
+                        "ownerId", solRing.getOwnerId(),
+                        "scryfallUuid", solRing.getScryfallUuid()
+                ),
+                Map.of("cardName", "in")
+        );
+        assertEquals(1, cards.size());
+        assertEquals(solRing, cards.get(0));
+    }
+
+    @Test
+    void getByPropertiesEqualCrossUserIsolationSuccess() {
+        Card counterspell = cardDao.getById(1); // owned by test-owner-1
+        List<Card> otherUserCards = cardDao.getByPropertiesEqual(
+                Map.of(
+                        "ownerId", "test-owner-2",
+                        "scryfallUuid", counterspell.getScryfallUuid()
+                )
+        );
+        assertTrue(otherUserCards.isEmpty());
     }
 
     @AfterAll

@@ -12,28 +12,33 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 /**
  * A simple servlet to add/remove cards to/from an MTG card collection.
  * @author thamilton12
  */
-
 @WebServlet(
         urlPatterns = {"/UpdateCollection"}
 )
-
 public class UpdateCollection extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        String action =  req.getParameter("action");
+        String cardOwnerId = (String) req.getSession().getAttribute("cardOwnerId");
+        if (cardOwnerId == null || cardOwnerId.isEmpty()) {
+            resp.sendRedirect("logIn");
+            return;
+        }
+
+        String action = req.getParameter("action");
         String scryfallUuid = req.getParameter("scryfallUuid");
         int quantity = Integer.parseInt(req.getParameter("quantity"));
         GenericDao<Card> cardDao = new GenericDao<>(Card.class);
 
         if ("add".equals(action)) {
-            addCard(req, cardDao, scryfallUuid, quantity);
+            addCard(req, cardDao, scryfallUuid, quantity, cardOwnerId);
         } else if ("remove".equals(action)) {
-            removeCard(req, cardDao, quantity);
+            removeCard(req, cardDao, quantity, cardOwnerId);
         }
 
         String encodedScryfallUuid = URLEncoder.encode(scryfallUuid, StandardCharsets.UTF_8);
@@ -46,14 +51,17 @@ public class UpdateCollection extends HttpServlet {
      * @param cardDao      the card data access object
      * @param scryfallUuid the uuid assigned by ScryFall to the user's selected card
      * @param quantity     the quantity of the user's selected card that the user has chosen to add
+     * @param cardOwnerId  the unique Cognito ID of the logged-in user
      */
-    private void addCard(HttpServletRequest req, GenericDao<Card> cardDao, String scryfallUuid, int quantity) {
+    private void addCard(HttpServletRequest req, GenericDao<Card> cardDao, String scryfallUuid, int quantity, String cardOwnerId) {
         String cardName = req.getParameter("cardName");
         String cardType = req.getParameter("cardType");
         String imageUrl = req.getParameter("imageUrl");
         int cardCmc = Integer.parseInt(req.getParameter("cardCmc"));
 
-        List<Card> existingCards = cardDao.getByPropertyEqual("scryfallUuid", scryfallUuid);
+        List<Card> existingCards = cardDao.getByPropertiesEqual(
+                Map.of("ownerId", cardOwnerId, "scryfallUuid", scryfallUuid)
+        );
         if (!existingCards.isEmpty()) {
             Card existingCard = existingCards.get(0);
             existingCard.setCardQuantity(existingCard.getCardQuantity() + quantity);
@@ -62,21 +70,23 @@ public class UpdateCollection extends HttpServlet {
             Card newCard = new Card(cardName, cardCmc, cardType, quantity);
             newCard.setImageUrl(imageUrl);
             newCard.setScryfallUuid(scryfallUuid);
+            newCard.setOwnerId(cardOwnerId);
             cardDao.insert(newCard);
         }
     }
 
     /**
      * Logic for removing the user's selected card, by the user's entered quantity, from their collection
-     * @param req      the http request
-     * @param cardDao  the card data access object
-     * @param quantity the quantity of the user's selected card that the user has chosen to remove
+     * @param req         the http request
+     * @param cardDao     the card data access object
+     * @param quantity    the quantity of the user's selected card that the user has chosen to remove
+     * @param cardOwnerId the unique Cognito ID of the logged-in user
      */
-    private void removeCard(HttpServletRequest req, GenericDao<Card> cardDao, int quantity) {
+    private void removeCard(HttpServletRequest req, GenericDao<Card> cardDao, int quantity, String cardOwnerId) {
         int cardId = Integer.parseInt(req.getParameter("cardId"));
         Card existingCard = cardDao.getById(cardId);
 
-        if (existingCard != null) {
+        if (existingCard != null && cardOwnerId.equals(existingCard.getOwnerId())) {
             int remainingQuantity = existingCard.getCardQuantity() - quantity;
             if (remainingQuantity > 0) {
                 existingCard.setCardQuantity(remainingQuantity);

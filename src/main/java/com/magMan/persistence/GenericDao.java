@@ -1,10 +1,7 @@
 package com.magMan.persistence;
 
 import com.magMan.entity.Ruling;
-import jakarta.persistence.criteria.CriteriaBuilder;
-import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Expression;
-import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.*;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.hibernate.Session;
@@ -13,7 +10,9 @@ import org.hibernate.query.criteria.HibernateCriteriaBuilder;
 
 import java.lang.reflect.Method;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class GenericDao<T> {
 
@@ -210,6 +209,58 @@ public class GenericDao<T> {
             Root<T> root = query.from(type);
             Expression<String> propertyPath = root.get(property);
             query.where(builder.like(propertyPath, "%" + value + "%"));
+            return session.createQuery(query).getResultList();
+        }
+    }
+
+    /**
+     * Get Entities matching all exact property-value pairs in the map.
+     *
+     * @param propertyMap a map of entity field names to their exact target values
+     * @return            a list of entities matching all specified exact criteria
+     */
+    public List<T> getByPropertiesEqual(Map<String, Object> propertyMap) {
+        try (Session session = getSession()) {
+            CriteriaBuilder builder = session.getCriteriaBuilder();
+            CriteriaQuery<T> query = builder.createQuery(type);
+            Root<T> root = query.from(type);
+
+            List<Predicate> predicates = new ArrayList<>();
+            for (Map.Entry<String, Object> entry : propertyMap.entrySet()) {
+                predicates.add(builder.equal(root.get(entry.getKey()), entry.getValue()));
+            }
+
+            query.select(root).where(builder.and(predicates.toArray(new Predicate[0])));
+            return session.createQuery(query).getResultList();
+        }
+    }
+
+    /**
+     * Get Entities matching exact properties AND partial (LIKE) properties.
+     *
+     * @param equalMap a map of entity field names to their exact target values
+     * @param likeMap  a map of entity field names to substrings for partial matching
+     * @return         a list of entities matching all specified exact and partial criteria
+     */
+    public List<T> getByPropertiesEqualAndLike(Map<String, Object> equalMap, Map<String, String> likeMap) {
+        try (Session session = getSession()) {
+            CriteriaBuilder builder = session.getCriteriaBuilder();
+            CriteriaQuery<T> query = builder.createQuery(type);
+            Root<T> root = query.from(type);
+
+            List<Predicate> predicates = new ArrayList<>();
+            if (equalMap != null) {
+                for (Map.Entry<String, Object> entry : equalMap.entrySet()) {
+                    predicates.add(builder.equal(root.get(entry.getKey()), entry.getValue()));
+                }
+            }
+            if (likeMap != null) {
+                for (Map.Entry<String, String> entry : likeMap.entrySet()) {
+                    predicates.add(builder.like(root.get(entry.getKey()), "%" + entry.getValue() + "%"));
+                }
+            }
+
+            query.select(root).where(builder.and(predicates.toArray(new Predicate[0])));
             return session.createQuery(query).getResultList();
         }
     }
