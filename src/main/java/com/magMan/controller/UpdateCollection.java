@@ -56,8 +56,10 @@ public class UpdateCollection extends HttpServlet {
     private void addCard(HttpServletRequest req, GenericDao<Card> cardDao, String scryfallUuid, int quantity, String cardOwnerId) {
         String cardName = req.getParameter("cardName");
         String cardType = req.getParameter("cardType");
-        String imageUrl = req.getParameter("imageUrl");
-        int cardCmc = Integer.parseInt(req.getParameter("cardCmc"));
+        String rawCmc = req.getParameter("cardCmc");
+        Integer cardCmc = (rawCmc != null && !rawCmc.trim().isEmpty())
+                ? Integer.parseInt(rawCmc.trim())
+                : null;
 
         List<Card> existingCards = cardDao.getByPropertiesEqual(
                 Map.of("ownerId", cardOwnerId, "scryfallUuid", scryfallUuid)
@@ -68,9 +70,19 @@ public class UpdateCollection extends HttpServlet {
             cardDao.update(existingCard);
         } else {
             Card newCard = new Card(cardName, cardCmc, cardType, quantity);
-            newCard.setImageUrl(imageUrl);
             newCard.setScryfallUuid(scryfallUuid);
             newCard.setOwnerId(cardOwnerId);
+            newCard.setImageUrl(req.getParameter("imageUrl"));
+            newCard.setCardRarity(req.getParameter("cardRarity"));
+            newCard.setCardSetCode(req.getParameter("cardSetCode"));
+            newCard.setCardSetType(req.getParameter("cardSetType"));
+            newCard.setCardLayout(req.getParameter("cardLayout"));
+            newCard.setCardIsVariation(Boolean.parseBoolean(req.getParameter("cardIsVariation")));
+            newCard.setCardOracleRulesText(req.getParameter("cardOracleRulesText"));
+            String lang = req.getParameter("cardLanguage");
+            newCard.setCardLanguage(lang != null && !lang.isEmpty() ? lang : "en");
+            newCard.setIllustrationId(req.getParameter("illustrationId"));
+            newCard.setScryfallOracleId(req.getParameter("scryfallOracleId"));
             cardDao.insert(newCard);
         }
     }
