@@ -29,12 +29,30 @@ public class Card {
     private Integer cardCmc;
     @Column(name="cardType")
     private String cardType;
+    @Column(name="cardRarity")
+    private String cardRarity;
+    @Column(name="cardSetCode")
+    private String cardSetCode;
+    @Column(name="cardSetType")
+    private String cardSetType;
+    @Column(name="cardLayout")
+    private String cardLayout;
+    @Column(name="cardIsVariation")
+    private boolean cardIsVariation;
+    @Column(name="cardOracleRulesText")
+    private String cardOracleRulesText;
+    @Column(name="cardLanguage")
+    private String cardLanguage = "en";
     @Column(name="cardQuantity")
     private int cardQuantity;
     @Column(name="imageUrl")
     private String imageUrl;
+    @Column(name="illustrationId")
+    private String illustrationId;
     @Column(name="scryfallUuid")
     private String scryfallUuid;
+    @Column(name="scryfallOracleId")
+    private String scryfallOracleId;
     @OneToMany(mappedBy="card", cascade = CascadeType.ALL, orphanRemoval=true, fetch=FetchType.EAGER)
     @com.fasterxml.jackson.annotation.JsonManagedReference
     private List<Ruling> rulings = new ArrayList<>();
@@ -171,6 +189,132 @@ public class Card {
     }
 
     /**
+     * Gets card rarity.
+     *
+     * @return the card rarity
+     */
+    public String getCardRarity() {
+        return cardRarity;
+    }
+
+    /**
+     * Sets card rarity.
+     *
+     * @param cardRarity the card rarity
+     */
+    public void setCardRarity(String cardRarity) {
+        this.cardRarity = cardRarity;
+    }
+
+    /**
+     * Gets card set code.
+     *
+     * @return the card set code
+     */
+    public String getCardSetCode() {
+        return cardSetCode;
+    }
+
+    /**
+     * Sets card set code.
+     *
+     * @param cardSetCode the card set code
+     */
+    public void setCardSetCode(String cardSetCode) {
+        this.cardSetCode = cardSetCode;
+    }
+
+    /**
+     * Gets card set type.
+     *
+     * @return the card set type
+     */
+    public String getCardSetType() {
+        return cardSetType;
+    }
+
+    /**
+     * Sets card set type.
+     *
+     * @param cardSetType the card set type
+     */
+    public void setCardSetType(String cardSetType) {
+        this.cardSetType = cardSetType;
+    }
+
+    /**
+     * Gets card layout.
+     *
+     * @return the card layout
+     */
+    public String getCardLayout() {
+        return cardLayout;
+    }
+
+    /**
+     * Sets card layout.
+     *
+     * @param cardLayout the card layout
+     */
+    public void setCardLayout(String cardLayout) {
+        this.cardLayout = cardLayout;
+    }
+
+    /**
+     * Is card is variation boolean.
+     *
+     * @return the boolean
+     */
+    public boolean isCardIsVariation() {
+        return cardIsVariation;
+    }
+
+    /**
+     * Sets card is variation.
+     *
+     * @param cardIsVariation the card is variation
+     */
+    public void setCardIsVariation(boolean cardIsVariation) {
+        this.cardIsVariation = cardIsVariation;
+    }
+
+    /**
+     * Gets card oracle rules text.
+     *
+     * @return the card oracle rules text
+     */
+    public String getCardOracleRulesText() {
+        return cardOracleRulesText;
+    }
+
+    /**
+     * Sets card oracle rules text.
+     *
+     * @param cardOracleRulesText the card oracle rules text
+     */
+    public void setCardOracleRulesText(String cardOracleRulesText) {
+        this.cardOracleRulesText = cardOracleRulesText;
+    }
+
+    /**
+     * Gets card language.
+     *
+     * @return the card language
+     */
+    public String getCardLanguage() {
+        return cardLanguage;
+    }
+
+    /**
+     * Sets card language.
+     *
+     * @param cardLanguage the card language
+     */
+    public void setCardLanguage(String cardLanguage) {
+        this.cardLanguage = cardLanguage;
+    }
+
+    /**
      * Gets card quantity.
      *
      * @return the card quantity
@@ -207,6 +351,24 @@ public class Card {
     }
 
     /**
+     * Gets illustration id.
+     *
+     * @return the illustration id
+     */
+    public String getIllustrationId() {
+        return illustrationId;
+    }
+
+    /**
+     * Sets illustration id.
+     *
+     * @param illustrationId the illustration id
+     */
+    public void setIllustrationId(String illustrationId) {
+        this.illustrationId = illustrationId;
+    }
+
+    /**
      * Gets scryfallUuid.
      *
      * @return the scryfallUuid
@@ -222,6 +384,24 @@ public class Card {
      */
     public void setScryfallUuid(String scryfallUuid) {
         this.scryfallUuid = scryfallUuid;
+    }
+
+    /**
+     * Gets scryfall oracle id.
+     *
+     * @return the scryfall oracle id
+     */
+    public String getScryfallOracleId() {
+        return scryfallOracleId;
+    }
+
+    /**
+     * Sets scryfall oracle id.
+     *
+     * @param scryfallOracleId the scryfall oracle id
+     */
+    public void setScryfallOracleId(String scryfallOracleId) {
+        this.scryfallOracleId = scryfallOracleId;
     }
 
     /**
@@ -246,12 +426,21 @@ public class Card {
     public String toString() {
         return "Card{" +
                 "id=" + id +
+                ", ownerId='" + ownerId + '\'' +
                 ", cardName='" + cardName + '\'' +
                 ", cardCmc=" + cardCmc +
                 ", cardType='" + cardType + '\'' +
+                ", cardRarity='" + cardRarity + '\'' +
+                ", cardSetCode='" + cardSetCode + '\'' +
+                ", cardSetType='" + cardSetType + '\'' +
+                ", cardLayout='" + cardLayout + '\'' +
+                ", cardIsVariation=" + cardIsVariation +
+                ", cardLanguage='" + cardLanguage + '\'' +
                 ", cardQuantity=" + cardQuantity +
                 ", imageUrl='" + imageUrl + '\'' +
+                ", illustrationId='" + illustrationId + '\'' +
                 ", scryfallUuid='" + scryfallUuid + '\'' +
+                ", scryfallOracleId='" + scryfallOracleId + '\'' +
                 '}';
     }
 
@@ -265,12 +454,14 @@ public class Card {
         }
 
         Card other = (Card) o;
-        return scryfallUuid != null && Objects.equals(scryfallUuid, other.scryfallUuid);
+        return scryfallUuid != null
+                && Objects.equals(scryfallUuid, other.scryfallUuid)
+                && Objects.equals(ownerId, other.ownerId);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(scryfallUuid);
+        return Objects.hash(scryfallUuid, ownerId);
     }
 
 }
