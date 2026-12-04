@@ -39,7 +39,7 @@ public class Card {
     private String cardLayout;
     @Column(name="cardIsVariation")
     private boolean cardIsVariation;
-    @Column(name="cardOracleRulesText")
+    @Column(name="cardOracleRulesText", columnDefinition="TEXT")
     private String cardOracleRulesText;
     @Column(name="cardLanguage")
     private String cardLanguage = "en";
