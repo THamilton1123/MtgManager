@@ -66,6 +66,15 @@
                                     <input type="hidden" name="cardType" value="${card.cardType}">
                                     <input type="hidden" name="imageUrl" value="${card.imageUrl}">
                                     <input type="hidden" name="scryfallUuid" value="${card.scryfallUuid}">
+                                    <input type="hidden" name="cardRarity" value="${card.cardRarity}">
+                                    <input type="hidden" name="cardSetCode" value="${card.cardSetCode}">
+                                    <input type="hidden" name="cardSetType" value="${card.cardSetType}">
+                                    <input type="hidden" name="cardLayout" value="${card.cardLayout}">
+                                    <input type="hidden" name="cardIsVariation" value="${card.cardIsVariation}">
+                                    <input type="hidden" name="cardOracleRulesText" value="<c:out value='${card.cardOracleRulesText}'/>">
+                                    <input type="hidden" name="cardLanguage" value="${card.cardLanguage}">
+                                    <input type="hidden" name="illustrationId" value="${card.illustrationId}">
+                                    <input type="hidden" name="scryfallOracleId" value="${card.scryfallOracleId}">
 
                                     <label for="add-qty-${card.scryfallUuid}" style="margin: 0; font-size: 0.9em;">Add Qty:</label>
                                     <input type="number" id="add-qty-${card.scryfallUuid}" name="quantity" value="1" min="1"
