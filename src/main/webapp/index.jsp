@@ -172,26 +172,99 @@
                                placeholder='e.g. "draw a card" or {T}: Add {G}'>
                     </div>
 
-                    <!-- Row 5: Supertype Multi-Select Dropdown -->
+                    <!-- Row 5: Supertype (IS/NOT & AND/OR Chip Builder) -->
                     <div class="form-group">
                         <label for="superTypeDropdownBtn">Supertype:</label>
-                        <div class="dropdown" style="max-width: 100%;">
-                            <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="superTypeDropdownBtn"
-                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                <span id="superTypeBtnText">-- Any Supertype --</span>
-                                <span class="caret"></span>
-                            </button>
-                            <ul class="dropdown-menu multi-select-menu" aria-labelledby="superTypeDropdownBtn"
-                                style="padding: 8px 14px; min-width: 220px;">
-                                <c:forEach var="st" items="${superTypes}">
-                                    <li>
-                                        <label style="font-weight: normal; cursor: pointer; display: block; margin-bottom: 4px;">
-                                            <input type="checkbox" name="superType" value="${st.toLowerCase()}"
-                                                   onchange="updateMultiSelectLabel('superType', 'superTypeBtnText', '-- Any Supertype --')"> ${st}
-                                        </label>
+                        <div style="display: flex; align-items: flex-start; gap: 12px;">
+                            <div class="dropdown" style="flex-shrink: 0;">
+                                <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="superTypeDropdownBtn"
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <span>-- Add Supertype --</span>
+                                    <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="superTypeDropdownBtn"
+                                    style="padding: 8px 14px; min-width: 240px; max-height: 280px; overflow-y: auto;">
+                                    <c:forEach var="st" items="${superTypes}">
+                                        <li>
+                                            <a href="#" class="type-filter-option" data-group="superType" data-value="<c:out value='${st}'/>"
+                                               onclick="addTypeFilterChip('superType', this.getAttribute('data-value')); return false;"
+                                               style="padding: 4px 8px;">
+                                                <c:out value="${st}"/>
+                                            </a>
+                                        </li>
+                                    </c:forEach>
+                                </ul>
+                            </div>
+                            <div id="superTypeChips" class="type-filter-chip-container"
+                                 style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Row 6: Type (IS/NOT & AND/OR Chip Builder) -->
+                    <div class="form-group">
+                        <label for="cardTypeDropdownBtn">Type:</label>
+                        <div style="display: flex; align-items: flex-start; gap: 12px;">
+                            <div class="dropdown" style="flex-shrink: 0;">
+                                <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="cardTypeDropdownBtn"
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <span>-- Add Type --</span>
+                                    <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="cardTypeDropdownBtn"
+                                    style="padding: 8px 14px; min-width: 240px; max-height: 280px; overflow-y: auto;">
+                                    <li style="margin-bottom: 6px;">
+                                        <input type="text" class="form-control input-sm" placeholder="Filter types..."
+                                               oninput="filterDropdownOptions(this)"
+                                               onkeydown="if(event.key === 'Enter'){ event.preventDefault(); }">
                                     </li>
-                                </c:forEach>
-                            </ul>
+                                    <c:forEach var="ct" items="${cardTypes}">
+                                        <li class="filterable-option">
+                                            <a href="#" class="type-filter-option" data-group="cardType" data-value="<c:out value='${ct}'/>"
+                                               onclick="addTypeFilterChip('cardType', this.getAttribute('data-value')); return false;"
+                                               style="padding: 4px 8px;">
+                                                <c:out value="${ct}"/>
+                                            </a>
+                                        </li>
+                                    </c:forEach>
+                                </ul>
+                            </div>
+                            <div id="cardTypeChips" class="type-filter-chip-container"
+                                 style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Row 7: Subtype (Searchable Dropdown + IS/NOT & AND/OR Chip Builder) -->
+                    <div class="form-group">
+                        <label for="subTypeDropdownBtn">Subtype:</label>
+                        <div style="display: flex; align-items: flex-start; gap: 12px;">
+                            <div class="dropdown" style="flex-shrink: 0;">
+                                <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="subTypeDropdownBtn"
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                                        onclick="setTimeout(function(){ document.getElementById('subTypeSearchInput').focus(); }, 50);">
+                                    <span>-- Add Subtype --</span>
+                                    <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="subTypeDropdownBtn"
+                                    style="padding: 8px 14px; min-width: 260px; max-height: 300px; overflow-y: auto;">
+                                    <li style="position: sticky; top: 0; background: #fff; z-index: 2; padding-bottom: 6px;">
+                                        <input type="text" id="subTypeSearchInput" class="form-control input-sm"
+                                               placeholder="Search 300+ subtypes..."
+                                               oninput="filterDropdownOptions(this)"
+                                               onkeydown="if(event.key === 'Enter'){ event.preventDefault(); }">
+                                    </li>
+                                    <c:forEach var="sub" items="${subTypes}">
+                                        <li class="filterable-option">
+                                            <a href="#" class="type-filter-option" data-group="subType" data-value="<c:out value='${sub}'/>"
+                                               onclick="addTypeFilterChip('subType', this.getAttribute('data-value')); return false;"
+                                               style="padding: 4px 8px;">
+                                                <c:out value="${sub}"/>
+                                            </a>
+                                        </li>
+                                    </c:forEach>
+                                </ul>
+                            </div>
+                            <div id="subTypeChips" class="type-filter-chip-container"
+                                 style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;"></div>
                         </div>
                     </div>
                 </div>
@@ -203,11 +276,12 @@
 
             <!-- Form Submit Buttons -->
             <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #383e48;">
-                <button type="submit" name="submit" value="search" class="btn btn-primary">Search</button>
                 <button type="submit" name="submit" value="viewAllCollection" class="btn btn-default"
                         onclick="document.getElementById('searchForm').action='searchCard';">
                     View All Collection
                 </button>
+                <button type="reset" class="btn btn-warning" onclick="resetSearchForm();">Clear</button>
+                <button type="submit" name="submit" value="search" class="btn btn-primary">Search</button>
             </div>
         </div>
     </form>
@@ -228,17 +302,147 @@
 </div>
 
 <script>
-    document.querySelectorAll('.multi-select-menu').forEach(function(menu) {
-        menu.addEventListener('click', function(e) {
-            e.stopPropagation();
-        });
+    function resetSearchForm() {
+        // Let the native <button type="reset"> restore text inputs, checkboxes, and radios first
+        setTimeout(() => {
+            // 1. Restore default form action to My Collection ("searchCard")
+            document.getElementById('searchForm').action = 'searchCard';
+
+            // 2. Reset multi-select dropdown button labels
+            updateMultiSelectLabel('setCode', 'setCodeBtnText', '-- Any Set --');
+            updateMultiSelectLabel('rarity', 'rarityBtnText', '-- Any Rarity --');
+
+            // 3. Clear any dropdown search filter boxes and show all options again
+            document.querySelectorAll('.dropdown-menu input[type="text"]').forEach(input => {
+                input.value = '';
+                filterDropdownOptions(input);
+            });
+
+            // 4. Clear all Supertype, Type, and Subtype chips and re-enable their dropdown options
+            Object.keys(typeFilterState).forEach(group => {
+                typeFilterState[group] = [];
+                renderTypeFilterChips(group);
+            });
+        }, 0);
+    }
+
+    document.querySelectorAll('.multi-select-menu').forEach(menu => {
+        menu.addEventListener('click', e => e.stopPropagation());
     });
 
     function updateMultiSelectLabel(inputName, spanId, defaultText) {
         const checked = Array.from(document.querySelectorAll('input[name="' + inputName + '"]:checked'))
             .map(cb => cb.parentElement.textContent.trim());
-        document.getElementById(spanId).textContent =
-            checked.length > 0 ? checked.join(', ') : defaultText;
+        document.getElementById(spanId).textContent = checked.length > 0 ? checked.join(', ') : defaultText;
+    }
+
+    function filterDropdownOptions(inputEl) {
+        const term = inputEl.value.trim().toLowerCase();
+        inputEl.closest('.dropdown-menu').querySelectorAll('li.filterable-option').forEach(li => {
+            li.style.display = li.textContent.trim().toLowerCase().includes(term) ? '' : 'none';
+        });
+    }
+
+    const typeFilterState = {
+        superType: [],
+        cardType: [],
+        subType: []
+    };
+
+    function addTypeFilterChip(group, value) {
+        if (!value || !typeFilterState[group]) return;
+        const exists = typeFilterState[group].some(item => item.value.toLowerCase() === value.toLowerCase());
+        if (exists) return;
+
+        typeFilterState[group].push({ value: value, negated: false, join: 'AND' });
+        renderTypeFilterChips(group);
+    }
+
+    function toggleTypeNegated(group, index) {
+        typeFilterState[group][index].negated = !typeFilterState[group][index].negated;
+        renderTypeFilterChips(group);
+    }
+
+    function toggleTypeJoin(group, index) {
+        const item = typeFilterState[group][index];
+        item.join = (item.join === 'AND') ? 'OR' : 'AND';
+        renderTypeFilterChips(group);
+    }
+
+    function removeTypeFilterChip(group, index) {
+        typeFilterState[group].splice(index, 1);
+        renderTypeFilterChips(group);
+    }
+
+    function createHiddenInput(name, value) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        return input;
+    }
+
+    function renderTypeFilterChips(group) {
+        const container = document.getElementById(group + 'Chips');
+        container.innerHTML = '';
+
+        const items = typeFilterState[group];
+        items.forEach((item, idx) => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;';
+
+            if (idx > 0) {
+                const joinBtn = document.createElement('button');
+                joinBtn.type = 'button';
+                joinBtn.className = 'btn btn-xs ' + (item.join === 'OR' ? 'btn-warning' : 'btn-info');
+                joinBtn.textContent = item.join;
+                joinBtn.title = 'Click to toggle AND / OR';
+                joinBtn.onclick = () => toggleTypeJoin(group, idx);
+                row.appendChild(joinBtn);
+            }
+
+            const chip = document.createElement('span');
+            chip.className = 'label ' + (item.negated ? 'label-danger' : 'label-primary');
+            chip.style.cssText = 'display:inline-flex; align-items:center; gap:6px; padding:4px 8px; font-size:13px;';
+
+            const negBtn = document.createElement('button');
+            negBtn.type = 'button';
+            negBtn.className = 'btn btn-xs btn-default';
+            negBtn.style.cssText = 'padding:0 5px; font-weight:bold;';
+            negBtn.textContent = item.negated ? 'NOT' : 'IS';
+            negBtn.title = 'Click to toggle IS / NOT';
+            negBtn.onclick = () => toggleTypeNegated(group, idx);
+
+            const labelSpan = document.createElement('span');
+            labelSpan.textContent = item.value;
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'close';
+            removeBtn.style.cssText = 'float:none; color:#fff; opacity:0.85; font-size:15px;';
+            removeBtn.innerHTML = '&times;';
+            removeBtn.title = 'Remove';
+            removeBtn.onclick = () => removeTypeFilterChip(group, idx);
+
+            chip.append(
+                negBtn,
+                labelSpan,
+                removeBtn,
+                createHiddenInput(group, item.value),
+                createHiddenInput(group + 'Negated', item.negated ? 'true' : 'false'),
+                createHiddenInput(group + 'Join', idx === 0 ? 'AND' : item.join)
+            );
+
+            row.appendChild(chip);
+            container.appendChild(row);
+        });
+
+        const selectedLower = new Set(items.map(i => i.value.toLowerCase()));
+        document.querySelectorAll('.type-filter-option[data-group="' + group + '"]').forEach(opt => {
+            const isSelected = selectedLower.has(opt.getAttribute('data-value').toLowerCase());
+            opt.style.opacity = isSelected ? '0.45' : '1';
+            opt.style.pointerEvents = isSelected ? 'none' : 'auto';
+        });
     }
 </script>
 
