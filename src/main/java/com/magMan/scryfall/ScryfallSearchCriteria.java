@@ -2,7 +2,6 @@ package com.magMan.scryfall;
 
 import javax.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -11,8 +10,8 @@ import java.util.List;
 public class ScryfallSearchCriteria {
     private String name;          // Card name
     private boolean exactName = false; // true -> !"name", false -> name
-    private List<String> setCodes = new ArrayList<>(); // Set abbreviations (s:lea)
-    private List<String> rarities = new ArrayList<>(); // common, uncommon, rare, mythic (r:...)
+    private List<SearchFilterTerm> setCodeTerms = new ArrayList<>(); // Set abbreviations (s:lea)
+    private List<SearchFilterTerm> rarityTerms = new ArrayList<>(); // common, uncommon, rare, mythic (r:...)
     private String oracleText;    // Rules text (o:...)
     private List<SearchFilterTerm> superTypeTerms = new ArrayList<>();
     private List<SearchFilterTerm> cardTypeTerms = new ArrayList<>();
@@ -64,17 +63,9 @@ public class ScryfallSearchCriteria {
         }
         criteria.setExactName("true".equals(req.getParameter("exactName")));
 
-        // Query filter: Set (supports multiple selections)
-        String[] setCodes = req.getParameterValues("setCode");
-        if (setCodes != null && setCodes.length > 0) {
-            criteria.setSetCodes(Arrays.asList(setCodes));
-        }
-
-        // Query filter: Rarity (supports multiple selections)
-        String[] rarities = req.getParameterValues("rarity");
-        if (rarities != null && rarities.length > 0) {
-            criteria.setRarities(Arrays.asList(rarities));
-        }
+        // Query filters: Set and Rarity (IS/NOT & AND/OR terms)
+        criteria.setSetCodeTerms(parseFilterTerms(req, "setCode", "setCodeNegated", "setCodeJoin"));
+        criteria.setRarityTerms(parseFilterTerms(req, "rarity", "rarityNegated", "rarityJoin"));
 
         // Query filter: Rules (Oracle) Text
         String oracleText = req.getParameter("oracleText");
@@ -83,9 +74,9 @@ public class ScryfallSearchCriteria {
         }
 
         // Query filters: Supertype, Card Type, and Subtype (Gatherer-style IS/NOT & AND/OR terms)
-        criteria.setSuperTypeTerms(parseSearchTerms(req, "superType", "superTypeNegated", "superTypeJoin"));
-        criteria.setCardTypeTerms(parseSearchTerms(req, "cardType", "cardTypeNegated", "cardTypeJoin"));
-        criteria.setSubTypeTerms(parseSearchTerms(req, "subType", "subTypeNegated", "subTypeJoin"));
+        criteria.setSuperTypeTerms(parseFilterTerms(req, "superType", "superTypeNegated", "superTypeJoin"));
+        criteria.setCardTypeTerms(parseFilterTerms(req, "cardType", "cardTypeNegated", "cardTypeJoin"));
+        criteria.setSubTypeTerms(parseFilterTerms(req, "subType", "subTypeNegated", "subTypeJoin"));
 
         // Query parameter: unique mode ("cards", "art", or "prints")
         String uniqueMode = req.getParameter("uniqueMode");
@@ -101,7 +92,7 @@ public class ScryfallSearchCriteria {
         return criteria;
     }
 
-    private static List<SearchFilterTerm> parseSearchTerms(HttpServletRequest req,
+    private static List<SearchFilterTerm> parseFilterTerms(HttpServletRequest req,
                                                            String valueParam,
                                                            String negatedParam,
                                                            String joinParam) {
@@ -145,21 +136,13 @@ public class ScryfallSearchCriteria {
         this.exactName = exactName;
     }
 
-    public List<String> getSetCodes() {
-        return setCodes;
-    }
+    public List<SearchFilterTerm> getSetCodeTerms() { return setCodeTerms; }
 
-    public void setSetCodes(List<String> setCodes) {
-        this.setCodes = setCodes;
-    }
+    public void setSetCodeTerms(List<SearchFilterTerm> setCodeTerms) { this.setCodeTerms = setCodeTerms; }
 
-    public List<String> getRarities() {
-        return rarities;
-    }
+    public List<SearchFilterTerm> getRarityTerms() { return rarityTerms; }
 
-    public void setRarities(List<String> rarities) {
-        this.rarities = rarities;
-    }
+    public void setRarityTerms(List<SearchFilterTerm> rarityTerms) { this.rarityTerms = rarityTerms; }
 
     public String getOracleText() {
         return oracleText;
