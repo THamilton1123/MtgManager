@@ -2,6 +2,7 @@ package com.magMan.persistence;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.TypeFilterTerm;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -44,9 +45,12 @@ class ScryfallDaoTest {
     @Test
     void buildQueryString_typesAndNumericOperators() {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
-        criteria.setSuperType("Legendary");
-        criteria.setType("Creature");
-        criteria.setSubType("Human Wizard");
+        criteria.setSuperTypeTerms(List.of(new TypeFilterTerm("Legendary", false, false)));
+        criteria.setCardTypeTerms(List.of(new TypeFilterTerm("Creature", false, false)));
+        criteria.setSubTypeTerms(List.of(
+                new TypeFilterTerm("Human", false, false),
+                new TypeFilterTerm("Wizard", false, false)
+        ));
         criteria.setCmcOperator("<=");
         criteria.setCmc(4);
         criteria.setPowerOperator(">=");
@@ -56,7 +60,25 @@ class ScryfallDaoTest {
         criteria.setLoyaltyOperator(">");
         criteria.setLoyalty("3");
 
-        String expected = "t:Legendary t:Creature t:Human t:Wizard cmc<=4 pow>=2 tou=3 loy>3 not:digital";
+        String expected = "t:legendary t:creature t:human t:wizard cmc<=4 pow>=2 tou=3 loy>3 not:digital";
+        assertEquals(expected, dao.buildQueryString(criteria));
+    }
+
+    @Test
+    void buildQueryString_gathererTypeNegationOrGroupingAndMultiWord() {
+        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        // (t:human OR t:elf) AND -t:"time lord"
+        criteria.setSubTypeTerms(List.of(
+                new TypeFilterTerm("Human", false, false),
+                new TypeFilterTerm("Elf", false, true),
+                new TypeFilterTerm("Time Lord", true, false)
+        ));
+        // -t:artifact
+        criteria.setCardTypeTerms(List.of(
+                new TypeFilterTerm("Artifact", true, false)
+        ));
+
+        String expected = "-t:artifact (t:human OR t:elf) -t:\"time lord\" not:digital";
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 
