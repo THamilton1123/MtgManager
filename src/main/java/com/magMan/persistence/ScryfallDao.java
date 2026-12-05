@@ -29,6 +29,16 @@ public class ScryfallDao implements PropertiesLoader {
     private final Properties scryProps = loadProperties("/scryfall.properties");
     private final String SCRY_CARDS_URI = scryProps.getProperty("uri");
     private final String SCRY_SETS_URI = scryProps.getProperty("setsUri");
+    private final String SCRY_CATALOG_URI = scryProps.getProperty("catalogUri");
+    private static final List<String> SUBTYPE_CATALOGS = List.of(
+            "artifact-types",
+            "battle-types",
+            "creature-types",
+            "enchantment-types",
+            "land-types",
+            "planeswalker-types",
+            "spell-types"
+    );
 
     public ScryfallDao() {
         this.mapper = new ObjectMapper();
@@ -61,6 +71,46 @@ public class ScryfallDao implements PropertiesLoader {
                 .queryParam("order", "name");
 
         return executeAndExtractDataNode(target);
+    }
+
+    /**
+     * Fetches all subtype catalogs from Scryfall, deduplicates, and sorts alphabetically.
+     *
+     * @return sorted list of all MTG subtypes
+     */
+    public List<String> getAllSubtypes() {
+        Set<String> uniqueSubtypes = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        Client client = ClientBuilder.newClient();
+
+        for (String catalogName : SUBTYPE_CATALOGS) {
+            try {
+                enforceRateLimit();
+                WebTarget target = client.target(SCRY_CATALOG_URI + catalogName);
+                Response response = target.request(MediaType.APPLICATION_JSON)
+                        .header("User-Agent", "magMan/1.0 (thamilton12; simple collection browser)")
+                        .get();
+
+                if (response.getStatus() == 200) {
+                    String body = response.readEntity(String.class);
+                    JsonNode rootNode = mapper.readTree(body);
+                    JsonNode dataArray = rootNode.get("data");
+                    if (dataArray != null && dataArray.isArray()) {
+                        for (JsonNode item : dataArray) {
+                            String val = item.asText();
+                            if (isPresent(val)) {
+                                uniqueSubtypes.add(val.trim());
+                            }
+                        }
+                    }
+                } else {
+                    logger.warn("Scryfall catalog '{}' returned HTTP {}", catalogName, response.getStatus());
+                }
+            } catch (Exception e) {
+                logger.error("Failed to fetch Scryfall catalog '{}': {}", catalogName, e.getMessage(), e);
+            }
+        }
+
+        return new ArrayList<>(uniqueSubtypes);
     }
 
     /**
