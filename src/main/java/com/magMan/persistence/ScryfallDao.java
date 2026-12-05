@@ -98,34 +98,9 @@ public class ScryfallDao implements PropertiesLoader {
             }
         }
 
-        // 2. Set & Rarity
-        if (criteria.getSetCodes() != null &&  !criteria.getSetCodes().isEmpty()) {
-            List<String> setTerms = new ArrayList<>();
-            for (String code :  criteria.getSetCodes()) {
-                if (isPresent(code)) {
-                    setTerms.add("s:" + code.trim());
-                }
-            }
-            if (setTerms.size() == 1) {
-                terms.add(setTerms.get(0));
-            } else if (setTerms.size() > 1) {
-                terms.add("(" + String.join(" OR ", setTerms) + ")");
-            }
-        }
-
-        if (criteria.getRarities() != null && !criteria.getRarities().isEmpty()) {
-            List<String> rarityTerms = new ArrayList<>();
-            for (String r : criteria.getRarities()) {
-                if (isPresent(r)) {
-                    rarityTerms.add("r:" + r.trim().toLowerCase());
-                }
-            }
-            if (rarityTerms.size() == 1) {
-                terms.add(rarityTerms.get(0));
-            } else if (rarityTerms.size() > 1) {
-                terms.add("(" + String.join(" OR ", rarityTerms) + ")");
-            }
-        }
+        // 2. Set & Rarity (IS/NOT & AND/OR -> s: and r: in Scryfall)
+        appendPrefixedFilterTerms(terms, "s", criteria.getSetCodeTerms());
+        appendPrefixedFilterTerms(terms, "r", criteria.getRarityTerms());
 
         // 3. Oracle Text, Flavor Text, Artist, Language
         if (isPresent(criteria.getOracleText())) {
@@ -141,10 +116,10 @@ public class ScryfallDao implements PropertiesLoader {
             terms.add("lang:" + criteria.getLanguage().trim().toLowerCase());
         }
 
-        // 4. Supertype, Type, and Subtype (Gatherer-style IS/NOT & AND/OR -> t: in Scryfall)
-        appendTypeFilterTerms(terms, criteria.getSuperTypeTerms());
-        appendTypeFilterTerms(terms, criteria.getCardTypeTerms());
-        appendTypeFilterTerms(terms, criteria.getSubTypeTerms());
+        // 4. Supertype, Type, and Subtype (IS/NOT & AND/OR -> t: in Scryfall)
+        appendPrefixedFilterTerms(terms, "t", criteria.getSuperTypeTerms());
+        appendPrefixedFilterTerms(terms, "t", criteria.getCardTypeTerms());
+        appendPrefixedFilterTerms(terms, "t", criteria.getSubTypeTerms());
 
         // 5. Format & Legality (e.g., legal:commander, banned:legacy, -legal:standard)
         if (isPresent(criteria.getFormat())) {
@@ -386,10 +361,10 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Converts a list of Gatherer-style TypeFilterTerms into Scryfall t: syntax,
+     * Converts a list of SearchFilterTerms into Scryfall prefix syntax (e.g., s:, r:, t:),
      * supporting IS/NOT negation, multi-word quoting, and AND/OR grouping.
      */
-    private void appendTypeFilterTerms(List<String> terms, List<SearchFilterTerm> filterTerms) {
+    private void appendPrefixedFilterTerms(List<String> terms, String prefix, List<SearchFilterTerm> filterTerms) {
         if (filterTerms == null || filterTerms.isEmpty()) {
             return;
         }
@@ -406,7 +381,7 @@ public class ScryfallDao implements PropertiesLoader {
             String formattedValue = cleaned.contains(" ")
                     ? "\"" + escapeQuotes(cleaned) + "\""
                     : cleaned;
-            String token = (term.isNegated() ? "-t:" : "t:") + formattedValue;
+            String token = (term.isNegated() ? "-" : "") + prefix + ":" + formattedValue;
 
             if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
                 andGroups.add(currentOrGroup);
