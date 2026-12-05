@@ -76,7 +76,10 @@ class CollectionDaoTest {
     @Test
     void searchCollectionMultipleSetCodesSuccess() {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
-        criteria.setSetCodes(List.of("dsc", "cmm"));
+        criteria.setSetCodeTerms(List.of(
+                new SearchFilterTerm("dsc", false, false),
+                new SearchFilterTerm("cmm", false, true)
+        ));
 
         List<Card> results = collectionDao.searchCollection(OWNER_ONE, criteria);
         assertEquals(2, results.size());
@@ -87,12 +90,30 @@ class CollectionDaoTest {
     @Test
     void searchCollectionMultipleRaritiesSuccess() {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
-        criteria.setRarities(List.of("mythic", "rare"));
+        criteria.setRarityTerms(List.of(
+                new SearchFilterTerm("mythic", false, false),
+                new SearchFilterTerm("rare", false, true)
+        ));
 
         List<Card> results = collectionDao.searchCollection(OWNER_TWO, criteria);
         assertEquals(2, results.size());
         assertEquals("Jace, Wielder of Mysteries", results.get(0).getCardName());
         assertEquals("Omniscience", results.get(1).getCardName());
+    }
+
+    @Test
+    void searchCollectionNegatedRaritySuccess() {
+        // OWNER_TWO has: Jace (rare), Omniscience (mythic), Tinker (uncommon), Welding Jar (common)
+        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        criteria.setRarityTerms(List.of(
+                new SearchFilterTerm("mythic", true, false)
+        ));
+
+        List<Card> results = collectionDao.searchCollection(OWNER_TWO, criteria);
+        assertEquals(3, results.size());
+        assertEquals("Jace, Wielder of Mysteries", results.get(0).getCardName());
+        assertEquals("Tinker", results.get(1).getCardName());
+        assertEquals("Welding Jar", results.get(2).getCardName());
     }
 
     @Test
@@ -145,9 +166,15 @@ class CollectionDaoTest {
     @Test
     void searchCollectionCombinedFiltersSuccess() {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
-        criteria.setSetCodes(List.of("dsc", "trc", "cmm"));
-        criteria.setRarities(List.of("uncommon"));
         criteria.setOracleText("Add {C}{C}");
+        criteria.setSetCodeTerms(List.of(
+                new SearchFilterTerm("dsc", false, false),
+                new SearchFilterTerm("trc", false, true),
+                new SearchFilterTerm("cmm", false, true)
+        ));
+        criteria.setRarityTerms(List.of(
+                new SearchFilterTerm("uncommon", false, false)
+        ));
 
         List<Card> results = collectionDao.searchCollection(OWNER_ONE, criteria);
         assertEquals(1, results.size());
