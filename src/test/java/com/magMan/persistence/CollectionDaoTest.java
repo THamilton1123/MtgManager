@@ -2,6 +2,7 @@ package com.magMan.persistence;
 
 import com.magMan.entity.Card;
 import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.TypeFilterTerm;
 import com.magMan.util.Database;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -107,11 +108,38 @@ class CollectionDaoTest {
     @Test
     void searchCollectionSuperTypeSuccess() {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
-        criteria.setSuperType("legendary");
+        criteria.setSuperTypeTerms(List.of(new TypeFilterTerm("legendary", false, false)));
 
         List<Card> results = collectionDao.searchCollection(OWNER_ONE, criteria);
         assertEquals(1, results.size());
         assertEquals("Urza, Lord High Artificer", results.get(0).getCardName());
+    }
+
+    @Test
+    void searchCollectionTypeAndSubtypeGathererLogicSuccess() {
+        // OWNER_ONE cards:
+        // Counterspell (Instant), Island (Basic Land - Island), Sol Ring (Artifact), Urza (Legendary Creature - Human Artificer)
+        ScryfallSearchCriteria orCriteria = new ScryfallSearchCriteria();
+        orCriteria.setCardTypeTerms(List.of(
+                new TypeFilterTerm("Instant", false, false),
+                new TypeFilterTerm("Artifact", false, true)
+        ));
+
+        List<Card> instantOrArtifact = collectionDao.searchCollection(OWNER_ONE, orCriteria);
+        assertEquals(2, instantOrArtifact.size());
+        assertEquals("Counterspell", instantOrArtifact.get(0).getCardName());
+        assertEquals("Sol Ring", instantOrArtifact.get(1).getCardName());
+
+        // Subtype IS Human AND NOT Wizard -> matches Urza (Human Artificer)
+        ScryfallSearchCriteria subTypeCriteria = new ScryfallSearchCriteria();
+        subTypeCriteria.setSubTypeTerms(List.of(
+                new TypeFilterTerm("Human", false, false),
+                new TypeFilterTerm("Wizard", true, false)
+        ));
+
+        List<Card> humanNotWizard = collectionDao.searchCollection(OWNER_ONE, subTypeCriteria);
+        assertEquals(1, humanNotWizard.size());
+        assertEquals("Urza, Lord High Artificer", humanNotWizard.get(0).getCardName());
     }
 
     @Test
