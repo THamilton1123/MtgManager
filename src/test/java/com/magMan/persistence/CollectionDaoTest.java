@@ -2,7 +2,7 @@ package com.magMan.persistence;
 
 import com.magMan.entity.Card;
 import com.magMan.scryfall.ScryfallSearchCriteria;
-import com.magMan.scryfall.TypeFilterTerm;
+import com.magMan.scryfall.SearchFilterTerm;
 import com.magMan.util.Database;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -108,7 +108,7 @@ class CollectionDaoTest {
     @Test
     void searchCollectionSuperTypeSuccess() {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
-        criteria.setSuperTypeTerms(List.of(new TypeFilterTerm("legendary", false, false)));
+        criteria.setSuperTypeTerms(List.of(new SearchFilterTerm("legendary", false, false)));
 
         List<Card> results = collectionDao.searchCollection(OWNER_ONE, criteria);
         assertEquals(1, results.size());
@@ -121,8 +121,8 @@ class CollectionDaoTest {
         // Counterspell (Instant), Island (Basic Land - Island), Sol Ring (Artifact), Urza (Legendary Creature - Human Artificer)
         ScryfallSearchCriteria orCriteria = new ScryfallSearchCriteria();
         orCriteria.setCardTypeTerms(List.of(
-                new TypeFilterTerm("Instant", false, false),
-                new TypeFilterTerm("Artifact", false, true)
+                new SearchFilterTerm("Instant", false, false),
+                new SearchFilterTerm("Artifact", false, true)
         ));
 
         List<Card> instantOrArtifact = collectionDao.searchCollection(OWNER_ONE, orCriteria);
@@ -133,8 +133,8 @@ class CollectionDaoTest {
         // Subtype IS Human AND NOT Wizard -> matches Urza (Human Artificer)
         ScryfallSearchCriteria subTypeCriteria = new ScryfallSearchCriteria();
         subTypeCriteria.setSubTypeTerms(List.of(
-                new TypeFilterTerm("Human", false, false),
-                new TypeFilterTerm("Wizard", true, false)
+                new SearchFilterTerm("Human", false, false),
+                new SearchFilterTerm("Wizard", true, false)
         ));
 
         List<Card> humanNotWizard = collectionDao.searchCollection(OWNER_ONE, subTypeCriteria);

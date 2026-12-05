@@ -2,7 +2,7 @@ package com.magMan.persistence;
 
 import com.magMan.entity.Card;
 import com.magMan.scryfall.ScryfallSearchCriteria;
-import com.magMan.scryfall.TypeFilterTerm;
+import com.magMan.scryfall.SearchFilterTerm;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
@@ -120,7 +120,7 @@ public class CollectionDao {
     }
 
     private void addTypeFilterPredicates(CriteriaBuilder builder, Root<Card> root,
-                                         List<Predicate> predicates, List<TypeFilterTerm> filterTerms) {
+                                         List<Predicate> predicates, List<SearchFilterTerm> filterTerms) {
         if (filterTerms == null || filterTerms.isEmpty()) {
             return;
         }
@@ -128,7 +128,7 @@ public class CollectionDao {
         List<List<Predicate>> andGroups = new ArrayList<>();
         List<Predicate> currentOrGroup = new ArrayList<>();
 
-        for (TypeFilterTerm term : filterTerms) {
+        for (SearchFilterTerm term : filterTerms) {
             if (term == null || !isPresent(term.getValue())) {
                 continue;
             }

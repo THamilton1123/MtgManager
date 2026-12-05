@@ -1,17 +1,17 @@
 package com.magMan.scryfall;
 
 /**
- * Represents a single Gatherer-style type filter chip (e.g., [IS/NOT] Human connected via [AND/OR]).
+ * Represents a single filter chip (e.g., [IS/NOT] Human connected via [AND/OR]).
  */
-public class TypeFilterTerm {
+public class SearchFilterTerm {
     private String value;
     private boolean negated;     // false = IS, true = NOT
     private boolean joinWithOr;  // false = AND with previous, true = OR with previous
 
-    public TypeFilterTerm() {
+    public SearchFilterTerm() {
     }
 
-    public TypeFilterTerm(String value, boolean negated, boolean joinWithOr) {
+    public SearchFilterTerm(String value, boolean negated, boolean joinWithOr) {
         this.value = value;
         this.negated = negated;
         this.joinWithOr = joinWithOr;

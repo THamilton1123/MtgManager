@@ -14,9 +14,9 @@ public class ScryfallSearchCriteria {
     private List<String> setCodes = new ArrayList<>(); // Set abbreviations (s:lea)
     private List<String> rarities = new ArrayList<>(); // common, uncommon, rare, mythic (r:...)
     private String oracleText;    // Rules text (o:...)
-    private List<TypeFilterTerm> superTypeTerms = new ArrayList<>();
-    private List<TypeFilterTerm> cardTypeTerms = new ArrayList<>();
-    private List<TypeFilterTerm> subTypeTerms = new ArrayList<>();
+    private List<SearchFilterTerm> superTypeTerms = new ArrayList<>();
+    private List<SearchFilterTerm> cardTypeTerms = new ArrayList<>();
+    private List<SearchFilterTerm> subTypeTerms = new ArrayList<>();
     // Scryfall combines format and legality into a single keyword
     // (legal:commander, banned:modern, restricted:vintage).
     // If legality is "Not Legal", Scryfall uses -legal:format
@@ -83,9 +83,9 @@ public class ScryfallSearchCriteria {
         }
 
         // Query filters: Supertype, Card Type, and Subtype (Gatherer-style IS/NOT & AND/OR terms)
-        criteria.setSuperTypeTerms(parseTypeTerms(req, "superType", "superTypeNegated", "superTypeJoin"));
-        criteria.setCardTypeTerms(parseTypeTerms(req, "cardType", "cardTypeNegated", "cardTypeJoin"));
-        criteria.setSubTypeTerms(parseTypeTerms(req, "subType", "subTypeNegated", "subTypeJoin"));
+        criteria.setSuperTypeTerms(parseSearchTerms(req, "superType", "superTypeNegated", "superTypeJoin"));
+        criteria.setCardTypeTerms(parseSearchTerms(req, "cardType", "cardTypeNegated", "cardTypeJoin"));
+        criteria.setSubTypeTerms(parseSearchTerms(req, "subType", "subTypeNegated", "subTypeJoin"));
 
         // Query parameter: unique mode ("cards", "art", or "prints")
         String uniqueMode = req.getParameter("uniqueMode");
@@ -101,11 +101,11 @@ public class ScryfallSearchCriteria {
         return criteria;
     }
 
-    private static List<TypeFilterTerm> parseTypeTerms(HttpServletRequest req,
-                                                       String valueParam,
-                                                       String negatedParam,
-                                                       String joinParam) {
-        List<TypeFilterTerm> result = new ArrayList<>();
+    private static List<SearchFilterTerm> parseSearchTerms(HttpServletRequest req,
+                                                           String valueParam,
+                                                           String negatedParam,
+                                                           String joinParam) {
+        List<SearchFilterTerm> result = new ArrayList<>();
         String[] values = req.getParameterValues(valueParam);
         if (values == null || values.length == 0) {
             return result;
@@ -124,7 +124,7 @@ public class ScryfallSearchCriteria {
             boolean isOr = (i > 0 && joinFlags != null && i < joinFlags.length)
                     && "OR".equalsIgnoreCase(joinFlags[i]);
 
-            result.add(new TypeFilterTerm(rawVal.trim(), isNegated, isOr));
+            result.add(new SearchFilterTerm(rawVal.trim(), isNegated, isOr));
         }
         return result;
     }
@@ -169,17 +169,17 @@ public class ScryfallSearchCriteria {
         this.oracleText = oracleText;
     }
 
-    public List<TypeFilterTerm> getSuperTypeTerms() { return superTypeTerms; }
+    public List<SearchFilterTerm> getSuperTypeTerms() { return superTypeTerms; }
 
-    public void setSuperTypeTerms(List<TypeFilterTerm> superTypeTerms) { this.superTypeTerms = superTypeTerms; }
+    public void setSuperTypeTerms(List<SearchFilterTerm> superTypeTerms) { this.superTypeTerms = superTypeTerms; }
 
-    public List<TypeFilterTerm> getCardTypeTerms() { return cardTypeTerms; }
+    public List<SearchFilterTerm> getCardTypeTerms() { return cardTypeTerms; }
 
-    public void setCardTypeTerms(List<TypeFilterTerm> cardTypeTerms) { this.cardTypeTerms = cardTypeTerms; }
+    public void setCardTypeTerms(List<SearchFilterTerm> cardTypeTerms) { this.cardTypeTerms = cardTypeTerms; }
 
-    public List<TypeFilterTerm> getSubTypeTerms() { return subTypeTerms; }
+    public List<SearchFilterTerm> getSubTypeTerms() { return subTypeTerms; }
 
-    public void setSubTypeTerms(List<TypeFilterTerm> subTypeTerms) { this.subTypeTerms = subTypeTerms; }
+    public void setSubTypeTerms(List<SearchFilterTerm> subTypeTerms) { this.subTypeTerms = subTypeTerms; }
 
     public String getLegality() {
         return legality;

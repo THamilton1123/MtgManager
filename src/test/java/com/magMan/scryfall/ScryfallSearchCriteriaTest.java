@@ -72,7 +72,7 @@ class ScryfallSearchCriteriaTest {
         ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
 
         // Supertype: [IS Legendary] AND [NOT Snow]
-        List<TypeFilterTerm> superTypes = criteria.getSuperTypeTerms();
+        List<SearchFilterTerm> superTypes = criteria.getSuperTypeTerms();
         assertEquals(2, superTypes.size());
         assertEquals("Legendary", superTypes.get(0).getValue());
         assertFalse(superTypes.get(0).isNegated());
@@ -81,14 +81,14 @@ class ScryfallSearchCriteriaTest {
         assertFalse(superTypes.get(1).isJoinWithOr());
 
         // Card Type: [IS Artifact] OR [IS Creature]
-        List<TypeFilterTerm> cardTypes = criteria.getCardTypeTerms();
+        List<SearchFilterTerm> cardTypes = criteria.getCardTypeTerms();
         assertEquals(2, cardTypes.size());
         assertEquals("Artifact", cardTypes.get(0).getValue());
         assertEquals("Creature", cardTypes.get(1).getValue());
         assertTrue(cardTypes.get(1).isJoinWithOr());
 
         // Subtype: [IS Human] OR [IS Time Lord] AND [NOT Warrior]
-        List<TypeFilterTerm> subTypes = criteria.getSubTypeTerms();
+        List<SearchFilterTerm> subTypes = criteria.getSubTypeTerms();
         assertEquals(3, subTypes.size());
         assertEquals("Human", subTypes.get(0).getValue());
         assertFalse(subTypes.get(0).isNegated());
@@ -109,7 +109,7 @@ class ScryfallSearchCriteriaTest {
         HttpServletRequest req = createMockRequest(params);
         ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
 
-        List<TypeFilterTerm> subTypes = criteria.getSubTypeTerms();
+        List<SearchFilterTerm> subTypes = criteria.getSubTypeTerms();
         assertEquals(2, subTypes.size());
         assertFalse(subTypes.get(0).isNegated());
         assertFalse(subTypes.get(0).isJoinWithOr());

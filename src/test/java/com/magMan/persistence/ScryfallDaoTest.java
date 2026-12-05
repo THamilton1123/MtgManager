@@ -2,7 +2,7 @@ package com.magMan.persistence;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.magMan.scryfall.ScryfallSearchCriteria;
-import com.magMan.scryfall.TypeFilterTerm;
+import com.magMan.scryfall.SearchFilterTerm;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -45,11 +45,11 @@ class ScryfallDaoTest {
     @Test
     void buildQueryString_typesAndNumericOperators() {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
-        criteria.setSuperTypeTerms(List.of(new TypeFilterTerm("Legendary", false, false)));
-        criteria.setCardTypeTerms(List.of(new TypeFilterTerm("Creature", false, false)));
+        criteria.setSuperTypeTerms(List.of(new SearchFilterTerm("Legendary", false, false)));
+        criteria.setCardTypeTerms(List.of(new SearchFilterTerm("Creature", false, false)));
         criteria.setSubTypeTerms(List.of(
-                new TypeFilterTerm("Human", false, false),
-                new TypeFilterTerm("Wizard", false, false)
+                new SearchFilterTerm("Human", false, false),
+                new SearchFilterTerm("Wizard", false, false)
         ));
         criteria.setCmcOperator("<=");
         criteria.setCmc(4);
@@ -69,13 +69,13 @@ class ScryfallDaoTest {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
         // (t:human OR t:elf) AND -t:"time lord"
         criteria.setSubTypeTerms(List.of(
-                new TypeFilterTerm("Human", false, false),
-                new TypeFilterTerm("Elf", false, true),
-                new TypeFilterTerm("Time Lord", true, false)
+                new SearchFilterTerm("Human", false, false),
+                new SearchFilterTerm("Elf", false, true),
+                new SearchFilterTerm("Time Lord", true, false)
         ));
         // -t:artifact
         criteria.setCardTypeTerms(List.of(
-                new TypeFilterTerm("Artifact", true, false)
+                new SearchFilterTerm("Artifact", true, false)
         ));
 
         String expected = "-t:artifact (t:human OR t:elf) -t:\"time lord\" not:digital";

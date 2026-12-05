@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.magMan.scryfall.ScryfallSearchCriteria;
 import com.magMan.scryfall.ScryfallSet;
-import com.magMan.scryfall.TypeFilterTerm;
+import com.magMan.scryfall.SearchFilterTerm;
 import com.magMan.util.PropertiesLoader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -389,7 +389,7 @@ public class ScryfallDao implements PropertiesLoader {
      * Converts a list of Gatherer-style TypeFilterTerms into Scryfall t: syntax,
      * supporting IS/NOT negation, multi-word quoting, and AND/OR grouping.
      */
-    private void appendTypeFilterTerms(List<String> terms, List<TypeFilterTerm> filterTerms) {
+    private void appendTypeFilterTerms(List<String> terms, List<SearchFilterTerm> filterTerms) {
         if (filterTerms == null || filterTerms.isEmpty()) {
             return;
         }
@@ -397,7 +397,7 @@ public class ScryfallDao implements PropertiesLoader {
         List<List<String>> andGroups = new ArrayList<>();
         List<String> currentOrGroup = new ArrayList<>();
 
-        for (TypeFilterTerm term : filterTerms) {
+        for (SearchFilterTerm term : filterTerms) {
             if (term == null || !isPresent(term.getValue())) {
                 continue;
             }
