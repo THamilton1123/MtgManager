@@ -112,6 +112,15 @@ public class SearchScryfall extends HttpServlet {
                 Card card = new Card(cleanName, cmcValue, cleanTypeLine, 1);
                 card.setImageUrl(imageUrl);
                 card.setScryfallUuid(scryfallUuid);
+                card.setCardRarity(printing.getRarity());
+                card.setCardSetCode(printing.getSet());
+                card.setCardSetType(printing.getSetType());
+                card.setCardLayout(printing.getLayout());
+                card.setCardIsVariation(printing.isVariation());
+                card.setCardOracleRulesText(retrieveOracleText(printings, printing, dataArrayNode));
+                card.setCardLanguage(printing.getLang() != null ? printing.getLang() : "en");
+                card.setIllustrationId(retrieveIllustrationId(printings, printing, dataArrayNode));
+                card.setScryfallOracleId(printing.getOracleId());
 
                 cardList.add(card);
             }
@@ -209,6 +218,67 @@ public class SearchScryfall extends HttpServlet {
             imageUrl = "https://scryfall.io";
         }
         return imageUrl;
+    }
+
+    /**
+     *
+     * @param printings
+     * @param printing
+     * @param dataArrayNode
+     * @return
+     */
+    private String retrieveOracleText(List<Printing> printings, Printing printing, JsonNode dataArrayNode) {
+        if (printing.getOracleText() != null) {
+            return printing.getOracleText();
+        }
+        if (dataArrayNode != null && printings != null) {
+            int index = printings.indexOf(printing);
+            if (index >= 0 && index < dataArrayNode.size()) {
+                JsonNode rawPrintingNode = dataArrayNode.get(index);
+                if (rawPrintingNode != null && rawPrintingNode.has("card_faces")) {
+                    JsonNode cardFaces = rawPrintingNode.path("card_faces");
+                    if (cardFaces.isArray() && !cardFaces.isEmpty()) {
+                        List<String> faceTexts = new ArrayList<>();
+                        for (JsonNode face : cardFaces) {
+                            String faceText = face.path("oracle_text").asText(null);
+                            if (faceText != null && !faceText.isEmpty()) {
+                                faceTexts.add(faceText);
+                            }
+                        }
+                        if (!faceTexts.isEmpty()) {
+                            return String.join("\n//\n", faceTexts);
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     *
+     * @param printings
+     * @param printing
+     * @param dataArrayNode
+     * @return
+     */
+    private String retrieveIllustrationId(List<Printing> printings, Printing printing, JsonNode dataArrayNode) {
+        if (printing.getIllustrationId() != null) {
+            return printing.getIllustrationId();
+        }
+        if (dataArrayNode != null && printings != null) {
+            int index = printings.indexOf(printing);
+            if (index >= 0 && index < dataArrayNode.size()) {
+                JsonNode rawPrintingNode = dataArrayNode.get(index);
+                if (rawPrintingNode != null && rawPrintingNode.has("card_faces")) {
+                    JsonNode cardFaces = rawPrintingNode.path("card_faces");
+                    if (cardFaces.isArray() && !cardFaces.isEmpty()) {
+                        return cardFaces.get(0).path("illustration_id").asText(null);
+                    }
+                }
+            }
+        }
+        return null;
     }
 
 

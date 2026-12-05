@@ -1,7 +1,11 @@
 package com.magMan.controller;
 
 import com.magMan.entity.Card;
+import com.magMan.persistence.CollectionDao;
 import com.magMan.persistence.GenericDao;
+import com.magMan.scryfall.ScryfallSearchCriteria;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import javax.servlet.RequestDispatcher;
 import javax.servlet.ServletException;
@@ -20,38 +24,39 @@ import java.util.Map;
         urlPatterns = {"/searchCard"}
 )
 public class SearchCard extends HttpServlet {
+
+    private static final String ATTR_CARDS = "cards";
+    private final Logger logger = LogManager.getLogger(this.getClass());
+
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        String cardOwnerId = (String) req.getSession().getAttribute("cardOwnerId");
-        if (cardOwnerId == null || cardOwnerId.isEmpty()) {
-            resp.sendRedirect("logIn");
-            return;
-        }
-
-        GenericDao<Card> cardDao = new GenericDao<>(Card.class);
-
-        if ("search".equals(req.getParameter("submit"))) {
-            String searchName = req.getParameter("searchName");
-            if ("true".equals(req.getParameter("exactName"))) {
-                req.setAttribute("cards", cardDao.getByPropertiesEqual(
-                        Map.of("ownerId", cardOwnerId, "cardName", searchName)
-                ));
-            } else {
-                req.setAttribute("cards", cardDao.getByPropertiesEqualAndLike(
-                        Map.of("ownerId", cardOwnerId),
-                        Map.of("cardName", searchName != null ? searchName : "")
-                ));
+        try {
+            String cardOwnerId = (String) req.getSession().getAttribute("cardOwnerId");
+            if (cardOwnerId == null || cardOwnerId.isEmpty()) {
+                resp.sendRedirect("logIn");
+                return;
             }
-        } else if ("update".equals(req.getParameter("submit"))) {
-            req.setAttribute("cards", cardDao.getByPropertiesEqual(
-                    Map.of("ownerId", cardOwnerId, "scryfallUuid", req.getParameter("searchTerm"))
-            ));
-        } else if ("viewAllCollection".equals(req.getParameter("submit"))) {
-            req.setAttribute("cards", cardDao.getByPropertyEqual("ownerId", cardOwnerId));
-        }
-        req.setAttribute("searchLocation", "Your Collection");
 
-        RequestDispatcher dispatcher = req.getRequestDispatcher("/results.jsp");
-        dispatcher.forward(req, resp);
+            GenericDao<Card> cardDao = new GenericDao<>(Card.class);
+            CollectionDao collectionDao = new CollectionDao();
+
+            String submitAction = req.getParameter("submit");
+            if ("search".equals(submitAction)) {
+                ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+                req.setAttribute(ATTR_CARDS, collectionDao.searchCollection(cardOwnerId, criteria));
+            } else if ("update".equals(submitAction)) {
+                req.setAttribute(ATTR_CARDS, cardDao.getByPropertiesEqual(
+                        Map.of("ownerId", cardOwnerId, "scryfallUuid", req.getParameter("searchTerm"))
+                ));
+            } else if ("viewAllCollection".equals(submitAction)) {
+                req.setAttribute(ATTR_CARDS, cardDao.getByPropertyEqual("ownerId", cardOwnerId));
+            }
+            req.setAttribute("searchLocation", "Your Collection");
+
+            RequestDispatcher dispatcher = req.getRequestDispatcher("/results.jsp");
+            dispatcher.forward(req, resp);
+        } catch (ServletException | IOException e) {
+            logger.error("Error processing collection search request: {}", e.getMessage(), e);
+        }
     }
 }
