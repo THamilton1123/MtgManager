@@ -42,7 +42,7 @@ CREATE TABLE `cards` (
   `scryfallOracleId` varchar(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_cards_owner` (`cardOwnerId`)
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
