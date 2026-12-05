@@ -255,10 +255,21 @@ table.dataTable tbody td {
     border-bottom: 2px solid #8a7038 !important;
 }
 
-/* Results Table Header Specifics */
-#cardTable thead th {
+/* Results Table Header Specifics (includes DataTables FixedHeader floating clone) */
+table.fixedHeader-floating,
+table.fixedHeader-locked,
+table.fixedHeader-floating thead,
+table.fixedHeader-floating thead tr {
     background-color: #101216 !important;
-    color: #d4af37;
+}
+
+#cardTable thead th,
+table.fixedHeader-floating > thead > tr > th,
+table.fixedHeader-locked > thead > tr > th {
+    background-color: #101216 !important;
+    background-image: none !important;
+    color: #d4af37 !important;
+    border-bottom: 2px solid #8a7038 !important;
 }
 
 /* Index Control Bar Specifics (pairs with .mtg-filter-box) */
