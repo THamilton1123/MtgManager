@@ -69,12 +69,12 @@ public class CollectionDao {
         predicates.add(builder.equal(root.get("ownerId"), ownerId));
 
         addNamePredicate(builder, root, predicates, criteria);
-        addInListPredicate(builder, root, predicates, "cardSetCode", criteria.getSetCodes());
-        addInListPredicate(builder, root, predicates, "cardRarity", criteria.getRarities());
+        addFilterTermPredicates(builder, root, predicates, "cardSetCode", criteria.getSetCodeTerms(), false);
+        addFilterTermPredicates(builder, root, predicates, "cardRarity", criteria.getRarityTerms(), false);
         addOracleTextPredicate(builder, root, predicates, criteria.getOracleText());
-        addTypeFilterPredicates(builder, root, predicates, criteria.getSuperTypeTerms());
-        addTypeFilterPredicates(builder, root, predicates, criteria.getCardTypeTerms());
-        addTypeFilterPredicates(builder, root, predicates, criteria.getSubTypeTerms());
+        addFilterTermPredicates(builder, root, predicates, "cardType", criteria.getSuperTypeTerms(), true);
+        addFilterTermPredicates(builder, root, predicates, "cardType", criteria.getCardTypeTerms(), true);
+        addFilterTermPredicates(builder, root, predicates, "cardType", criteria.getSubTypeTerms(), true);
         addIncludeTogglePredicates(builder, root, predicates, criteria);
 
         return predicates;
@@ -93,22 +93,6 @@ public class CollectionDao {
         }
     }
 
-    private void addInListPredicate(CriteriaBuilder builder, Root<Card> root,
-                                    List<Predicate> predicates, String fieldName, List<String> rawValues) {
-        if (rawValues == null || rawValues.isEmpty()) {
-            return;
-        }
-        List<String> normalized = new ArrayList<>();
-        for (String val : rawValues) {
-            if (isPresent(val)) {
-                normalized.add(val.trim().toLowerCase());
-            }
-        }
-        if (!normalized.isEmpty()) {
-            predicates.add(builder.lower(root.get(fieldName)).in(normalized));
-        }
-    }
-
     private void addOracleTextPredicate(CriteriaBuilder builder, Root<Card> root,
                                         List<Predicate> predicates, String oracleText) {
         if (isPresent(oracleText)) {
@@ -119,8 +103,9 @@ public class CollectionDao {
         }
     }
 
-    private void addTypeFilterPredicates(CriteriaBuilder builder, Root<Card> root,
-                                         List<Predicate> predicates, List<SearchFilterTerm> filterTerms) {
+    private void addFilterTermPredicates(CriteriaBuilder builder, Root<Card> root,
+                                         List<Predicate> predicates, String fieldName,
+                                         List<SearchFilterTerm> filterTerms, boolean partialMatch) {
         if (filterTerms == null || filterTerms.isEmpty()) {
             return;
         }
@@ -133,9 +118,15 @@ public class CollectionDao {
                 continue;
             }
 
-            String pattern = "%" + term.getValue().trim().toLowerCase() + "%";
-            Predicate matchPredicate = builder.like(builder.lower(root.get("cardType")), pattern);
-            Predicate finalPredicate = term.isNegated() ? builder.not(matchPredicate) : matchPredicate;
+            String normalizedVal = term.getValue().trim().toLowerCase();
+            Predicate matchPredicate = partialMatch
+                    ? builder.like(builder.lower(root.get(fieldName)), "%" + normalizedVal + "%")
+                    : builder.equal(builder.lower(root.get(fieldName)), normalizedVal);
+
+            // Include NULL values when negated so rows with a null column aren't unexpectedly excluded
+            Predicate finalPredicate = term.isNegated()
+                    ? builder.or(builder.isNull(root.get(fieldName)), builder.not(matchPredicate))
+                    : matchPredicate;
 
             if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
                 andGroups.add(currentOrGroup);
