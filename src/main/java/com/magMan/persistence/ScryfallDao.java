@@ -27,6 +27,7 @@ public class ScryfallDao implements PropertiesLoader {
     private final Logger logger = LogManager.getLogger(this.getClass());
     private final ObjectMapper mapper;
     private final Properties scryProps = loadProperties("/scryfall.properties");
+    private final String SCRY_HEADER_USER_AGENT = scryProps.getProperty("scryHeaderUserAgent");
     private final String SCRY_CARDS_URI = scryProps.getProperty("uri");
     private final String SCRY_SETS_URI = scryProps.getProperty("setsUri");
     private final String SCRY_CATALOG_URI = scryProps.getProperty("catalogUri");
@@ -70,86 +71,6 @@ public class ScryfallDao implements PropertiesLoader {
                 .queryParam("include_multilingual", criteria.isIncludeMultilingual())
                 .queryParam("order", "name");
 
-        return executeAndExtractDataNode(target);
-    }
-
-    /**
-     * Fetches all subtype catalogs from Scryfall, deduplicates, and sorts alphabetically.
-     *
-     * @return sorted list of all MTG subtypes
-     */
-    public List<String> getAllSubtypes() {
-        Set<String> uniqueSubtypes = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        Client client = ClientBuilder.newClient();
-
-        for (String catalogName : SUBTYPE_CATALOGS) {
-            try {
-                enforceRateLimit();
-                WebTarget target = client.target(SCRY_CATALOG_URI + catalogName);
-                Response response = target.request(MediaType.APPLICATION_JSON)
-                        .header("User-Agent", "magMan/1.0 (thamilton12; simple collection browser)")
-                        .get();
-
-                if (response.getStatus() == 200) {
-                    String body = response.readEntity(String.class);
-                    JsonNode rootNode = mapper.readTree(body);
-                    JsonNode dataArray = rootNode.get("data");
-                    if (dataArray != null && dataArray.isArray()) {
-                        for (JsonNode item : dataArray) {
-                            String val = item.asText();
-                            if (isPresent(val)) {
-                                uniqueSubtypes.add(val.trim());
-                            }
-                        }
-                    }
-                } else {
-                    logger.warn("Scryfall catalog '{}' returned HTTP {}", catalogName, response.getStatus());
-                }
-            } catch (Exception e) {
-                logger.error("Failed to fetch Scryfall catalog '{}': {}", catalogName, e.getMessage(), e);
-            }
-        }
-
-        return new ArrayList<>(uniqueSubtypes);
-    }
-
-    /**
-     *
-     * @return
-     */
-    public List<ScryfallSet> getAllSets() {
-        List<ScryfallSet> sets = new ArrayList<>();
-        Client client = ClientBuilder.newClient();
-        WebTarget target = client.target(SCRY_SETS_URI);
-
-        JsonNode dataNode = executeAndExtractDataNode(target);
-        if (dataNode != null && dataNode.isArray()) {
-            for (JsonNode node: dataNode) {
-                try {
-                    ScryfallSet set = mapper.treeToValue(node, ScryfallSet.class);
-                    if (!set.isSetDigital()) {
-                        sets.add(set);
-                    }
-                } catch (Exception e) {
-                    logger.error("Failed to parse ScryfallSet: {}", e.getMessage(), e);
-                }
-            }
-        }
-        sets.sort(Comparator.comparing(ScryfallSet::getSetName, String.CASE_INSENSITIVE_ORDER));
-        return sets;
-    }
-
-    /**
-     *
-     * @param uuid
-     * @return
-     */
-    public JsonNode getPrintingByUuid(String uuid) {
-        if (uuid == null || uuid.trim().isEmpty()) {
-            return null;
-        }
-        Client client = ClientBuilder.newClient();
-        WebTarget target = client.target(SCRY_CARDS_URI + uuid.trim());
         return executeAndExtractDataNode(target);
     }
 
@@ -320,7 +241,7 @@ public class ScryfallDao implements PropertiesLoader {
                 enforceRateLimit();
                 WebTarget currentTarget = client.target(nextUrl);
                 Response response = currentTarget.request(MediaType.APPLICATION_JSON)
-                        .header("User-Agent", "magMan/1.0 (thamilton12; simple collection browser)")
+                        .header("User-Agent", SCRY_HEADER_USER_AGENT)
                         .get();
 
                 if (response.getStatus() == 200) {
@@ -356,6 +277,112 @@ public class ScryfallDao implements PropertiesLoader {
         return combinedData.isEmpty() ? null : combinedData;
     }
 
+    /**
+     * Helper to retrieve a single Scryfall catalog endpoint and add its string entries to targetSet.
+     */
+    private void fetchCatalogItems(String catalogName, Set<String> targetSet) {
+        Client client = ClientBuilder.newClient();
+        try {
+            enforceRateLimit();
+            WebTarget target = client.target(SCRY_CATALOG_URI + catalogName);
+            Response response = target.request(MediaType.APPLICATION_JSON)
+                    .header("User-Agent", SCRY_HEADER_USER_AGENT)
+                    .get();
+
+            if (response.getStatus() == 200) {
+                String body = response.readEntity(String.class);
+                JsonNode rootNode = mapper.readTree(body);
+                JsonNode dataArray = rootNode.get("data");
+                if (dataArray != null && dataArray.isArray()) {
+                    for (JsonNode item : dataArray) {
+                        String val = item.asText();
+                        if (isPresent(val)) {
+                            targetSet.add(val.trim());
+                        }
+                    }
+                }
+            } else {
+                logger.warn("Scryfall catalog '{}' returned HTTP {}", catalogName, response.getStatus());
+            }
+        } catch (Exception e) {
+            logger.error("Failed to fetch Scryfall catalog '{}': {}", catalogName, e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Fetches all official MTG supertypes from Scryfall's catalog API.
+     *
+     * @return alphabetically sorted list of supertypes
+     */
+    public List<String> getAllSuperTypes() {
+        Set<String> items = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        fetchCatalogItems("supertypes", items);
+        return new ArrayList<>(items);
+    }
+
+    /**
+     * Fetches all official MTG card types from Scryfall's catalog API.
+     *
+     * @return alphabetically sorted list of card types
+     */
+    public List<String> getAllCardTypes() {
+        Set<String> items = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        fetchCatalogItems("card-types", items);
+        return new ArrayList<>(items);
+    }
+
+    /**
+     * Fetches all subtype catalogs from Scryfall, deduplicates, and sorts alphabetically.
+     *
+     * @return sorted list of all MTG subtypes
+     */
+    public List<String> getAllSubtypes() {
+        Set<String> uniqueSubtypes = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (String catalogName : SUBTYPE_CATALOGS) {
+            fetchCatalogItems(catalogName, uniqueSubtypes);
+        }
+        return new ArrayList<>(uniqueSubtypes);
+    }
+
+    /**
+     *
+     * @return
+     */
+    public List<ScryfallSet> getAllSets() {
+        List<ScryfallSet> sets = new ArrayList<>();
+        Client client = ClientBuilder.newClient();
+        WebTarget target = client.target(SCRY_SETS_URI);
+
+        JsonNode dataNode = executeAndExtractDataNode(target);
+        if (dataNode != null && dataNode.isArray()) {
+            for (JsonNode node: dataNode) {
+                try {
+                    ScryfallSet set = mapper.treeToValue(node, ScryfallSet.class);
+                    if (!set.isSetDigital()) {
+                        sets.add(set);
+                    }
+                } catch (Exception e) {
+                    logger.error("Failed to parse ScryfallSet: {}", e.getMessage(), e);
+                }
+            }
+        }
+        sets.sort(Comparator.comparing(ScryfallSet::getSetName, String.CASE_INSENSITIVE_ORDER));
+        return sets;
+    }
+
+    /**
+     *
+     * @param uuid
+     * @return
+     */
+    public JsonNode getPrintingByUuid(String uuid) {
+        if (uuid == null || uuid.trim().isEmpty()) {
+            return null;
+        }
+        Client client = ClientBuilder.newClient();
+        WebTarget target = client.target(SCRY_CARDS_URI + uuid.trim());
+        return executeAndExtractDataNode(target);
+    }
 
     /**
      *
