@@ -41,8 +41,8 @@ class ScryfallSearchCriteriaTest {
 
         assertNull(criteria.getName());
         assertFalse(criteria.isExactName());
-        assertTrue(criteria.getSetCodes().isEmpty());
-        assertTrue(criteria.getRarities().isEmpty());
+        assertTrue(criteria.getSetCodeTerms().isEmpty());
+        assertTrue(criteria.getRarityTerms().isEmpty());
         assertNull(criteria.getOracleText());
         assertTrue(criteria.getSuperTypeTerms().isEmpty());
         assertTrue(criteria.getCardTypeTerms().isEmpty());
@@ -54,7 +54,36 @@ class ScryfallSearchCriteriaTest {
     }
 
     @Test
-    void buildCriteriaFromRequest_parsesGathererTypeTermsWithNegationAndJoin() {
+    void buildCriteriaFromRequest_parsesSetAndRarityFilterTerms() {
+        Map<String, String[]> params = new HashMap<>();
+        params.put("setCode", new String[]{"lea", "bro"});
+        params.put("setCodeNegated", new String[]{"false", "true"});
+        params.put("setCodeJoin", new String[]{"AND", "AND"});
+
+        params.put("rarity", new String[]{"Rare", "Mythic"});
+        params.put("rarityNegated", new String[]{"false", "false"});
+        params.put("rarityJoin", new String[]{"AND", "OR"});
+
+        HttpServletRequest req = createMockRequest(params);
+        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+
+        List<SearchFilterTerm> sets = criteria.getSetCodeTerms();
+        assertEquals(2, sets.size());
+        assertEquals("lea", sets.get(0).getValue());
+        assertFalse(sets.get(0).isNegated());
+        assertEquals("bro", sets.get(1).getValue());
+        assertTrue(sets.get(1).isNegated());
+        assertFalse(sets.get(1).isJoinWithOr());
+
+        List<SearchFilterTerm> rarities = criteria.getRarityTerms();
+        assertEquals(2, rarities.size());
+        assertEquals("Rare", rarities.get(0).getValue());
+        assertEquals("Mythic", rarities.get(1).getValue());
+        assertTrue(rarities.get(1).isJoinWithOr());
+    }
+
+    @Test
+    void buildCriteriaFromRequest_parsesTypeFilterTermsWithNegationAndJoin() {
         Map<String, String[]> params = new HashMap<>();
         params.put("superType", new String[]{"Legendary", "Snow"});
         params.put("superTypeNegated", new String[]{"false", "true"});
