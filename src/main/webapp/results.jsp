@@ -124,7 +124,8 @@
 <script type="text/javascript" class="init">
     $(document).ready(function () {
         $('#cardTable').DataTable({
-            "dom": '<"top"lp>rt<"bottom"lp><"clear">'
+            "dom": '<"top"lp>rt<"bottom"lp><"clear">',
+            "fixedHeader": true
         });
     });
 </script>
