@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.magMan.scryfall.ScryfallSearchCriteria;
 import com.magMan.scryfall.ScryfallSet;
+import com.magMan.scryfall.TypeFilterTerm;
 import com.magMan.util.PropertiesLoader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -140,10 +141,10 @@ public class ScryfallDao implements PropertiesLoader {
             terms.add("lang:" + criteria.getLanguage().trim().toLowerCase());
         }
 
-        // 4. Supertype, Type, and Subtype (all map to t: in Scryfall)
-        appendTypeTerms(terms, criteria.getSuperType());
-        appendTypeTerms(terms, criteria.getType());
-        appendTypeTerms(terms, criteria.getSubType());
+        // 4. Supertype, Type, and Subtype (Gatherer-style IS/NOT & AND/OR -> t: in Scryfall)
+        appendTypeFilterTerms(terms, criteria.getSuperTypeTerms());
+        appendTypeFilterTerms(terms, criteria.getCardTypeTerms());
+        appendTypeFilterTerms(terms, criteria.getSubTypeTerms());
 
         // 5. Format & Legality (e.g., legal:commander, banned:legacy, -legal:standard)
         if (isPresent(criteria.getFormat())) {
@@ -385,6 +386,63 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
+     * Converts a list of Gatherer-style TypeFilterTerms into Scryfall t: syntax,
+     * supporting IS/NOT negation, multi-word quoting, and AND/OR grouping.
+     */
+    private void appendTypeFilterTerms(List<String> terms, List<TypeFilterTerm> filterTerms) {
+        if (filterTerms == null || filterTerms.isEmpty()) {
+            return;
+        }
+
+        List<List<String>> andGroups = new ArrayList<>();
+        List<String> currentOrGroup = new ArrayList<>();
+
+        for (TypeFilterTerm term : filterTerms) {
+            if (term == null || !isPresent(term.getValue())) {
+                continue;
+            }
+
+            String cleaned = term.getValue().trim().toLowerCase();
+            String formattedValue = cleaned.contains(" ")
+                    ? "\"" + escapeQuotes(cleaned) + "\""
+                    : cleaned;
+            String token = (term.isNegated() ? "-t:" : "t:") + formattedValue;
+
+            if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
+                andGroups.add(currentOrGroup);
+                currentOrGroup = new ArrayList<>();
+            }
+            currentOrGroup.add(token);
+        }
+
+        if (!currentOrGroup.isEmpty()) {
+            andGroups.add(currentOrGroup);
+        }
+
+        for (List<String> orGroup : andGroups) {
+            if (orGroup.size() == 1) {
+                terms.add(orGroup.get(0));
+            } else {
+                terms.add("(" + String.join(" OR ", orGroup) + ")");
+            }
+        }
+    }
+
+    /**
+     *
+     * @param terms
+     * @param prefix
+     * @param operator
+     * @param value
+     */
+    private void appendStatTerm(List<String> terms, String prefix, String operator, String value) {
+        if (isPresent(value)) {
+            String op = isPresent(operator) ? operator.trim() : "=";
+            terms.add(prefix + op + value.trim());
+        }
+    }
+
+    /**
      *
      */
     private static void enforceRateLimit() {
@@ -421,32 +479,5 @@ public class ScryfallDao implements PropertiesLoader {
      */
     private String escapeQuotes(String input) {
         return input.trim().replace("\"", "\\\"");
-    }
-
-    /**
-     *
-     * @param terms
-     * @param rawTypeInput
-     */
-    private void appendTypeTerms(List<String> terms, String rawTypeInput) {
-        if (isPresent(rawTypeInput)) {
-            for (String part : rawTypeInput.trim().split("\\s+")) {
-                terms.add("t:" + part);
-            }
-        }
-    }
-
-    /**
-     *
-     * @param terms
-     * @param prefix
-     * @param operator
-     * @param value
-     */
-    private void appendStatTerm(List<String> terms, String prefix, String operator, String value) {
-        if (isPresent(value)) {
-            String op = isPresent(operator) ? operator.trim() : "=";
-            terms.add(prefix + op + value.trim());
-        }
     }
 }
