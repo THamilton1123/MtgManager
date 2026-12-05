@@ -122,14 +122,35 @@ class ScryfallDaoTest {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
         criteria.setFormat("Commander");
         criteria.setLegality("Not Legal");
-        criteria.setSetCodes(List.of("lea", "bro"));
-        criteria.setRarities(List.of("Rare", "Mythic"));
+        criteria.setSetCodeTerms(List.of(
+                new SearchFilterTerm("lea", false, false),
+                new SearchFilterTerm("bro", false, true)
+        ));
+        criteria.setRarityTerms(List.of(
+                new SearchFilterTerm("Rare", false, false),
+                new SearchFilterTerm("Mythic", false, true)
+        ));
         criteria.setFlavorText("In the beginning");
         criteria.setArtistName("Christopher Rush");
         criteria.setLanguage("en");
 
         String expected = "(s:lea OR s:bro) (r:rare OR r:mythic) ft:\"In the beginning\" a:\"Christopher Rush\" lang:en " +
                 "-legal:commander not:digital";
+        assertEquals(expected, dao.buildQueryString(criteria));
+    }
+
+    @Test
+    void buildQueryString_negatedSetAndRarity() {
+        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        criteria.setSetCodeTerms(List.of(
+                new SearchFilterTerm("sld", true, false)
+        ));
+        criteria.setRarityTerms(List.of(
+                new SearchFilterTerm("Common", true, false),
+                new SearchFilterTerm("Uncommon", true, false)
+        ));
+
+        String expected = "-s:sld -r:common -r:uncommon not:digital";
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 
