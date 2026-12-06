@@ -115,53 +115,73 @@
                         </label>
                     </div>
 
-                    <!-- Row 2: Set Multi-Select Dropdown -->
+                    <!-- Row 2: Set (Searchable Dropdown + IS/NOT & AND/OR Chip Builder) -->
                     <div class="form-group">
                         <label for="setCodeDropdownBtn">Set:</label>
-                        <div class="dropdown" style="max-width: 100%;">
-                            <button class="btn btn-default dropdown-toggle mtg-dropdown-wide" type="button" id="setCodeDropdownBtn"
-                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                <span id="setCodeBtnText" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Any Set --</span>
-                                <span class="caret"></span>
-                            </button>
-                            <ul class="dropdown-menu multi-select-menu" aria-labelledby="setCodeDropdownBtn"
-                                style="padding: 8px 14px; min-width: 280px; max-width: 90vw; max-height: 300px; overflow-y: auto;">
-                                <c:forEach var="set" items="${scryfallSets}">
-                                    <li>
-                                        <label style="font-weight: normal; cursor: pointer; display: block; margin-bottom: 4px;">
-                                            <input type="checkbox" name="setCode" value="${set.setCode}"
-                                                   onchange="updateMultiSelectLabel('setCode', 'setCodeBtnText', '-- Any Set --')">
-                                            <c:if test="${not empty set.setIconUri}">
-                                                <img src="${set.setIconUri}" alt="" style="width: 16px; height: 16px; margin: 0 4px; vertical-align: text-bottom;">
-                                            </c:if>
-                                                ${set.setName} (${set.setCode.toUpperCase()})
-                                        </label>
+                        <div style="display: flex; align-items: flex-start; gap: 12px;">
+                            <div class="dropdown" style="flex-shrink: 0;">
+                                <button class="btn btn-default dropdown-toggle mtg-dropdown-wide" type="button" id="setCodeDropdownBtn"
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                                        onclick="setTimeout(function(){ document.getElementById('setSearchInput').focus(); }, 50);">
+                                    <span>-- Add Set --</span>
+                                    <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="setCodeDropdownBtn"
+                                    style="padding: 8px 14px; min-width: 280px; max-width: 90vw; max-height: 300px; overflow-y: auto;">
+                                    <li style="position: sticky; top: 0; background: #fff; z-index: 2; padding-bottom: 6px;">
+                                        <input type="text" id="setSearchInput" class="form-control input-sm"
+                                               placeholder="Filter sets by name or code..."
+                                               oninput="filterDropdownOptions(this)"
+                                               onkeydown="if(event.key === 'Enter'){ event.preventDefault(); }">
                                     </li>
-                                </c:forEach>
-                            </ul>
+                                    <c:forEach var="set" items="${scryfallSets}">
+                                        <li class="filterable-option">
+                                            <a href="#" class="type-filter-option" data-group="setCode"
+                                               data-value="<c:out value='${set.setCode}'/>"
+                                               data-label="<c:out value='${set.setName} (${set.setCode.toUpperCase()})'/>"
+                                               onclick="addTypeFilterChip('setCode', this.getAttribute('data-value'), this.getAttribute('data-label')); return false;"
+                                               style="padding: 4px 8px;">
+                                                <c:if test="${not empty set.setIconUri}">
+                                                    <img src="${set.setIconUri}" alt="" style="width: 16px; height: 16px; margin: 0 4px 0 0; vertical-align: text-bottom;">
+                                                </c:if>
+                                                <c:out value="${set.setName}"/> (${set.setCode.toUpperCase()})
+                                            </a>
+                                        </li>
+                                    </c:forEach>
+                                </ul>
+                            </div>
+                            <div id="setCodeChips" class="type-filter-chip-container"
+                                 style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;"></div>
                         </div>
                     </div>
 
-                    <!-- Row 3: Rarity Multi-Select Dropdown -->
+                    <!-- Row 3: Rarity (IS/NOT & AND/OR Chip Builder) -->
                     <div class="form-group">
                         <label for="rarityDropdownBtn">Rarity:</label>
-                        <div class="dropdown" style="max-width: 100%;">
-                            <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="rarityDropdownBtn"
-                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                <span id="rarityBtnText" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-- Any Rarity --</span>
-                                <span class="caret"></span>
-                            </button>
-                            <ul class="dropdown-menu multi-select-menu" aria-labelledby="rarityDropdownBtn"
-                                style="padding: 8px 14px; min-width: 220px;">
-                                <c:forEach var="r" items="${rarities}">
-                                    <li>
-                                        <label style="font-weight: normal; cursor: pointer; display: block; margin-bottom: 4px;">
-                                            <input type="checkbox" name="rarity" value="${r.toLowerCase()}"
-                                                   onchange="updateMultiSelectLabel('rarity', 'rarityBtnText', '-- Any Rarity --')"> ${r}
-                                        </label>
-                                    </li>
-                                </c:forEach>
-                            </ul>
+                        <div style="display: flex; align-items: flex-start; gap: 12px;">
+                            <div class="dropdown" style="flex-shrink: 0;">
+                                <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="rarityDropdownBtn"
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <span>-- Add Rarity --</span>
+                                    <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="rarityDropdownBtn"
+                                    style="padding: 8px 14px; min-width: 220px;">
+                                    <c:forEach var="r" items="${rarities}">
+                                        <li>
+                                            <a href="#" class="type-filter-option" data-group="rarity"
+                                               data-value="${r.toLowerCase()}"
+                                               data-label="<c:out value='${r}'/>"
+                                               onclick="addTypeFilterChip('rarity', this.getAttribute('data-value'), this.getAttribute('data-label')); return false;"
+                                               style="padding: 4px 8px;">
+                                                <c:out value="${r}"/>
+                                            </a>
+                                        </li>
+                                    </c:forEach>
+                                </ul>
+                            </div>
+                            <div id="rarityChips" class="type-filter-chip-container"
+                                 style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;"></div>
                         </div>
                     </div>
 
@@ -275,13 +295,18 @@
             </div>
 
             <!-- Form Submit Buttons -->
-            <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #383e48;">
-                <button type="submit" name="submit" value="viewAllCollection" class="btn btn-default"
-                        onclick="document.getElementById('searchForm').action='searchCard';">
-                    View All Collection
-                </button>
-                <button type="reset" class="btn btn-warning" onclick="resetSearchForm();">Clear</button>
-                <button type="submit" name="submit" value="search" class="btn btn-primary">Search</button>
+            <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #383e48; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;">
+                <div style="justify-self: start;">
+                    <button type="submit" name="submit" value="viewAllCollection" class="btn btn-default"
+                            onclick="document.getElementById('searchForm').action='searchCard';">
+                        View All Collection
+                    </button>
+                </div>
+                <div style="display: flex; gap: 8px; justify-self: center;">
+                    <button type="submit" name="submit" value="search" class="btn btn-primary">Search</button>
+                    <button type="reset" class="btn btn-warning" onclick="resetSearchForm();">Clear</button>
+                </div>
+                <div></div>
             </div>
         </div>
     </form>
@@ -302,39 +327,9 @@
 </div>
 
 <script>
-    function resetSearchForm() {
-        // Let the native <button type="reset"> restore text inputs, checkboxes, and radios first
-        setTimeout(() => {
-            // 1. Restore default form action to My Collection ("searchCard")
-            document.getElementById('searchForm').action = 'searchCard';
-
-            // 2. Reset multi-select dropdown button labels
-            updateMultiSelectLabel('setCode', 'setCodeBtnText', '-- Any Set --');
-            updateMultiSelectLabel('rarity', 'rarityBtnText', '-- Any Rarity --');
-
-            // 3. Clear any dropdown search filter boxes and show all options again
-            document.querySelectorAll('.dropdown-menu input[type="text"]').forEach(input => {
-                input.value = '';
-                filterDropdownOptions(input);
-            });
-
-            // 4. Clear all Supertype, Type, and Subtype chips and re-enable their dropdown options
-            Object.keys(typeFilterState).forEach(group => {
-                typeFilterState[group] = [];
-                renderTypeFilterChips(group);
-            });
-        }, 0);
-    }
-
     document.querySelectorAll('.multi-select-menu').forEach(menu => {
         menu.addEventListener('click', e => e.stopPropagation());
     });
-
-    function updateMultiSelectLabel(inputName, spanId, defaultText) {
-        const checked = Array.from(document.querySelectorAll('input[name="' + inputName + '"]:checked'))
-            .map(cb => cb.parentElement.textContent.trim());
-        document.getElementById(spanId).textContent = checked.length > 0 ? checked.join(', ') : defaultText;
-    }
 
     function filterDropdownOptions(inputEl) {
         const term = inputEl.value.trim().toLowerCase();
@@ -344,17 +339,32 @@
     }
 
     const typeFilterState = {
+        setCode: [],
+        rarity: [],
         superType: [],
         cardType: [],
         subType: []
     };
 
-    function addTypeFilterChip(group, value) {
+    const defaultJoinByGroup = {
+        setCode: 'OR',
+        rarity: 'OR',
+        superType: 'AND',
+        cardType: 'AND',
+        subType: 'AND'
+    };
+
+    function addTypeFilterChip(group, value, displayLabel) {
         if (!value || !typeFilterState[group]) return;
         const exists = typeFilterState[group].some(item => item.value.toLowerCase() === value.toLowerCase());
         if (exists) return;
 
-        typeFilterState[group].push({ value: value, negated: false, join: 'AND' });
+        typeFilterState[group].push({
+            value: value,
+            label: displayLabel || value,
+            negated: false,
+            join: defaultJoinByGroup[group] || 'AND'
+        });
         renderTypeFilterChips(group);
     }
 
@@ -414,7 +424,7 @@
             negBtn.onclick = () => toggleTypeNegated(group, idx);
 
             const labelSpan = document.createElement('span');
-            labelSpan.textContent = item.value;
+            labelSpan.textContent = item.label;
 
             const removeBtn = document.createElement('button');
             removeBtn.type = 'button';
@@ -443,6 +453,22 @@
             opt.style.opacity = isSelected ? '0.45' : '1';
             opt.style.pointerEvents = isSelected ? 'none' : 'auto';
         });
+    }
+
+    function resetSearchForm() {
+        setTimeout(() => {
+            document.getElementById('searchForm').action = 'searchCard';
+
+            document.querySelectorAll('.dropdown-menu input[type="text"]').forEach(input => {
+                input.value = '';
+                filterDropdownOptions(input);
+            });
+
+            Object.keys(typeFilterState).forEach(group => {
+                typeFilterState[group] = [];
+                renderTypeFilterChips(group);
+            });
+        }, 0);
     }
 </script>
 
