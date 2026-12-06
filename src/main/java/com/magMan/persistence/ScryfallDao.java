@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.magMan.scryfall.ScryfallSearchCriteria;
 import com.magMan.scryfall.ScryfallSet;
+import com.magMan.scryfall.SearchFilterTerm;
 import com.magMan.util.PropertiesLoader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -27,6 +28,7 @@ public class ScryfallDao implements PropertiesLoader {
     private final Logger logger = LogManager.getLogger(this.getClass());
     private final ObjectMapper mapper;
     private final Properties scryProps = loadProperties("/scryfall.properties");
+    private final String SCRY_HEADER_USER_AGENT = scryProps.getProperty("scryHeaderUserAgent");
     private final String SCRY_CARDS_URI = scryProps.getProperty("uri");
     private final String SCRY_SETS_URI = scryProps.getProperty("setsUri");
     private final String SCRY_CATALOG_URI = scryProps.getProperty("catalogUri");
@@ -74,86 +76,6 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Fetches all subtype catalogs from Scryfall, deduplicates, and sorts alphabetically.
-     *
-     * @return sorted list of all MTG subtypes
-     */
-    public List<String> getAllSubtypes() {
-        Set<String> uniqueSubtypes = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        Client client = ClientBuilder.newClient();
-
-        for (String catalogName : SUBTYPE_CATALOGS) {
-            try {
-                enforceRateLimit();
-                WebTarget target = client.target(SCRY_CATALOG_URI + catalogName);
-                Response response = target.request(MediaType.APPLICATION_JSON)
-                        .header("User-Agent", "magMan/1.0 (thamilton12; simple collection browser)")
-                        .get();
-
-                if (response.getStatus() == 200) {
-                    String body = response.readEntity(String.class);
-                    JsonNode rootNode = mapper.readTree(body);
-                    JsonNode dataArray = rootNode.get("data");
-                    if (dataArray != null && dataArray.isArray()) {
-                        for (JsonNode item : dataArray) {
-                            String val = item.asText();
-                            if (isPresent(val)) {
-                                uniqueSubtypes.add(val.trim());
-                            }
-                        }
-                    }
-                } else {
-                    logger.warn("Scryfall catalog '{}' returned HTTP {}", catalogName, response.getStatus());
-                }
-            } catch (Exception e) {
-                logger.error("Failed to fetch Scryfall catalog '{}': {}", catalogName, e.getMessage(), e);
-            }
-        }
-
-        return new ArrayList<>(uniqueSubtypes);
-    }
-
-    /**
-     *
-     * @return
-     */
-    public List<ScryfallSet> getAllSets() {
-        List<ScryfallSet> sets = new ArrayList<>();
-        Client client = ClientBuilder.newClient();
-        WebTarget target = client.target(SCRY_SETS_URI);
-
-        JsonNode dataNode = executeAndExtractDataNode(target);
-        if (dataNode != null && dataNode.isArray()) {
-            for (JsonNode node: dataNode) {
-                try {
-                    ScryfallSet set = mapper.treeToValue(node, ScryfallSet.class);
-                    if (!set.isSetDigital()) {
-                        sets.add(set);
-                    }
-                } catch (Exception e) {
-                    logger.error("Failed to parse ScryfallSet: {}", e.getMessage(), e);
-                }
-            }
-        }
-        sets.sort(Comparator.comparing(ScryfallSet::getSetName, String.CASE_INSENSITIVE_ORDER));
-        return sets;
-    }
-
-    /**
-     *
-     * @param uuid
-     * @return
-     */
-    public JsonNode getPrintingByUuid(String uuid) {
-        if (uuid == null || uuid.trim().isEmpty()) {
-            return null;
-        }
-        Client client = ClientBuilder.newClient();
-        WebTarget target = client.target(SCRY_CARDS_URI + uuid.trim());
-        return executeAndExtractDataNode(target);
-    }
-
-    /**
      * Pure Java query builder: converts a criteria object into Scryfall syntax.
      * Package-private/public so JUnit can test permutations offline with zero API calls!
      *
@@ -176,34 +98,9 @@ public class ScryfallDao implements PropertiesLoader {
             }
         }
 
-        // 2. Set & Rarity
-        if (criteria.getSetCodes() != null &&  !criteria.getSetCodes().isEmpty()) {
-            List<String> setTerms = new ArrayList<>();
-            for (String code :  criteria.getSetCodes()) {
-                if (isPresent(code)) {
-                    setTerms.add("s:" + code.trim());
-                }
-            }
-            if (setTerms.size() == 1) {
-                terms.add(setTerms.get(0));
-            } else if (setTerms.size() > 1) {
-                terms.add("(" + String.join(" OR ", setTerms) + ")");
-            }
-        }
-
-        if (criteria.getRarities() != null && !criteria.getRarities().isEmpty()) {
-            List<String> rarityTerms = new ArrayList<>();
-            for (String r : criteria.getRarities()) {
-                if (isPresent(r)) {
-                    rarityTerms.add("r:" + r.trim().toLowerCase());
-                }
-            }
-            if (rarityTerms.size() == 1) {
-                terms.add(rarityTerms.get(0));
-            } else if (rarityTerms.size() > 1) {
-                terms.add("(" + String.join(" OR ", rarityTerms) + ")");
-            }
-        }
+        // 2. Set & Rarity (IS/NOT & AND/OR -> s: and r: in Scryfall)
+        appendPrefixedFilterTerms(terms, "s", criteria.getSetCodeTerms());
+        appendPrefixedFilterTerms(terms, "r", criteria.getRarityTerms());
 
         // 3. Oracle Text, Flavor Text, Artist, Language
         if (isPresent(criteria.getOracleText())) {
@@ -219,10 +116,10 @@ public class ScryfallDao implements PropertiesLoader {
             terms.add("lang:" + criteria.getLanguage().trim().toLowerCase());
         }
 
-        // 4. Supertype, Type, and Subtype (all map to t: in Scryfall)
-        appendTypeTerms(terms, criteria.getSuperType());
-        appendTypeTerms(terms, criteria.getType());
-        appendTypeTerms(terms, criteria.getSubType());
+        // 4. Supertype, Type, and Subtype (IS/NOT & AND/OR -> t: in Scryfall)
+        appendPrefixedFilterTerms(terms, "t", criteria.getSuperTypeTerms());
+        appendPrefixedFilterTerms(terms, "t", criteria.getCardTypeTerms());
+        appendPrefixedFilterTerms(terms, "t", criteria.getSubTypeTerms());
 
         // 5. Format & Legality (e.g., legal:commander, banned:legacy, -legal:standard)
         if (isPresent(criteria.getFormat())) {
@@ -320,7 +217,7 @@ public class ScryfallDao implements PropertiesLoader {
                 enforceRateLimit();
                 WebTarget currentTarget = client.target(nextUrl);
                 Response response = currentTarget.request(MediaType.APPLICATION_JSON)
-                        .header("User-Agent", "magMan/1.0 (thamilton12; simple collection browser)")
+                        .header("User-Agent", SCRY_HEADER_USER_AGENT)
                         .get();
 
                 if (response.getStatus() == 200) {
@@ -356,6 +253,169 @@ public class ScryfallDao implements PropertiesLoader {
         return combinedData.isEmpty() ? null : combinedData;
     }
 
+    /**
+     * Helper to retrieve a single Scryfall catalog endpoint and add its string entries to targetSet.
+     */
+    private void fetchCatalogItems(String catalogName, Set<String> targetSet) {
+        Client client = ClientBuilder.newClient();
+        try {
+            enforceRateLimit();
+            WebTarget target = client.target(SCRY_CATALOG_URI + catalogName);
+            Response response = target.request(MediaType.APPLICATION_JSON)
+                    .header("User-Agent", SCRY_HEADER_USER_AGENT)
+                    .get();
+
+            if (response.getStatus() == 200) {
+                String body = response.readEntity(String.class);
+                JsonNode rootNode = mapper.readTree(body);
+                JsonNode dataArray = rootNode.get("data");
+                if (dataArray != null && dataArray.isArray()) {
+                    for (JsonNode item : dataArray) {
+                        String val = item.asText();
+                        if (isPresent(val)) {
+                            targetSet.add(val.trim());
+                        }
+                    }
+                }
+            } else {
+                logger.warn("Scryfall catalog '{}' returned HTTP {}", catalogName, response.getStatus());
+            }
+        } catch (Exception e) {
+            logger.error("Failed to fetch Scryfall catalog '{}': {}", catalogName, e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Fetches all official MTG supertypes from Scryfall's catalog API.
+     *
+     * @return alphabetically sorted list of supertypes
+     */
+    public List<String> getAllSuperTypes() {
+        Set<String> items = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        fetchCatalogItems("supertypes", items);
+        return new ArrayList<>(items);
+    }
+
+    /**
+     * Fetches all official MTG card types from Scryfall's catalog API.
+     *
+     * @return alphabetically sorted list of card types
+     */
+    public List<String> getAllCardTypes() {
+        Set<String> items = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        fetchCatalogItems("card-types", items);
+        return new ArrayList<>(items);
+    }
+
+    /**
+     * Fetches all subtype catalogs from Scryfall, deduplicates, and sorts alphabetically.
+     *
+     * @return sorted list of all MTG subtypes
+     */
+    public List<String> getAllSubtypes() {
+        Set<String> uniqueSubtypes = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (String catalogName : SUBTYPE_CATALOGS) {
+            fetchCatalogItems(catalogName, uniqueSubtypes);
+        }
+        return new ArrayList<>(uniqueSubtypes);
+    }
+
+    /**
+     *
+     * @return
+     */
+    public List<ScryfallSet> getAllSets() {
+        List<ScryfallSet> sets = new ArrayList<>();
+        Client client = ClientBuilder.newClient();
+        WebTarget target = client.target(SCRY_SETS_URI);
+
+        JsonNode dataNode = executeAndExtractDataNode(target);
+        if (dataNode != null && dataNode.isArray()) {
+            for (JsonNode node: dataNode) {
+                try {
+                    ScryfallSet set = mapper.treeToValue(node, ScryfallSet.class);
+                    if (!set.isSetDigital()) {
+                        sets.add(set);
+                    }
+                } catch (Exception e) {
+                    logger.error("Failed to parse ScryfallSet: {}", e.getMessage(), e);
+                }
+            }
+        }
+        sets.sort(Comparator.comparing(ScryfallSet::getSetName, String.CASE_INSENSITIVE_ORDER));
+        return sets;
+    }
+
+    /**
+     *
+     * @param uuid
+     * @return
+     */
+    public JsonNode getPrintingByUuid(String uuid) {
+        if (uuid == null || uuid.trim().isEmpty()) {
+            return null;
+        }
+        Client client = ClientBuilder.newClient();
+        WebTarget target = client.target(SCRY_CARDS_URI + uuid.trim());
+        return executeAndExtractDataNode(target);
+    }
+
+    /**
+     * Converts a list of SearchFilterTerms into Scryfall prefix syntax (e.g., s:, r:, t:),
+     * supporting IS/NOT negation, multi-word quoting, and AND/OR grouping.
+     */
+    private void appendPrefixedFilterTerms(List<String> terms, String prefix, List<SearchFilterTerm> filterTerms) {
+        if (filterTerms == null || filterTerms.isEmpty()) {
+            return;
+        }
+
+        List<List<String>> andGroups = new ArrayList<>();
+        List<String> currentOrGroup = new ArrayList<>();
+
+        for (SearchFilterTerm term : filterTerms) {
+            if (term == null || !isPresent(term.getValue())) {
+                continue;
+            }
+
+            String cleaned = term.getValue().trim().toLowerCase();
+            String formattedValue = cleaned.contains(" ")
+                    ? "\"" + escapeQuotes(cleaned) + "\""
+                    : cleaned;
+            String token = (term.isNegated() ? "-" : "") + prefix + ":" + formattedValue;
+
+            if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
+                andGroups.add(currentOrGroup);
+                currentOrGroup = new ArrayList<>();
+            }
+            currentOrGroup.add(token);
+        }
+
+        if (!currentOrGroup.isEmpty()) {
+            andGroups.add(currentOrGroup);
+        }
+
+        for (List<String> orGroup : andGroups) {
+            if (orGroup.size() == 1) {
+                terms.add(orGroup.get(0));
+            } else {
+                terms.add("(" + String.join(" OR ", orGroup) + ")");
+            }
+        }
+    }
+
+    /**
+     *
+     * @param terms
+     * @param prefix
+     * @param operator
+     * @param value
+     */
+    private void appendStatTerm(List<String> terms, String prefix, String operator, String value) {
+        if (isPresent(value)) {
+            String op = isPresent(operator) ? operator.trim() : "=";
+            terms.add(prefix + op + value.trim());
+        }
+    }
 
     /**
      *
@@ -394,32 +454,5 @@ public class ScryfallDao implements PropertiesLoader {
      */
     private String escapeQuotes(String input) {
         return input.trim().replace("\"", "\\\"");
-    }
-
-    /**
-     *
-     * @param terms
-     * @param rawTypeInput
-     */
-    private void appendTypeTerms(List<String> terms, String rawTypeInput) {
-        if (isPresent(rawTypeInput)) {
-            for (String part : rawTypeInput.trim().split("\\s+")) {
-                terms.add("t:" + part);
-            }
-        }
-    }
-
-    /**
-     *
-     * @param terms
-     * @param prefix
-     * @param operator
-     * @param value
-     */
-    private void appendStatTerm(List<String> terms, String prefix, String operator, String value) {
-        if (isPresent(value)) {
-            String op = isPresent(operator) ? operator.trim() : "=";
-            terms.add(prefix + op + value.trim());
-        }
     }
 }

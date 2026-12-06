@@ -57,8 +57,9 @@ public class ApplicationStartup extends HttpServlet implements PropertiesLoader 
         context.setAttribute("rarities",
                 List.of("Common", "Uncommon", "Rare", "Mythic", "Special", "Bonus"));
 
-        // Add all six Super Types as a context attribute for dropdown search field in index.jsp
-        context.setAttribute("superTypes",
-                List.of("Basic", "Legendary", "Snow", "World", "Ongoing", "Host"));
+        // Add all MTG supertypes, types, and subtypes fetched dynamically from Scryfall catalogs
+        context.setAttribute("superTypes", scryfallDao.getAllSuperTypes());
+        context.setAttribute("cardTypes", scryfallDao.getAllCardTypes());
+        context.setAttribute("subTypes", scryfallDao.getAllSubtypes());
     }
 }

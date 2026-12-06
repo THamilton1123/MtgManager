@@ -1,0 +1,148 @@
+package com.magMan.scryfall;
+
+import org.junit.jupiter.api.Test;
+
+import javax.servlet.http.HttpServletRequest;
+import java.lang.reflect.Proxy;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ScryfallSearchCriteriaTest {
+
+    /**
+     * Lightweight dynamic proxy for HttpServletRequest backed by a parameter map,
+     * requiring zero external mocking dependencies.
+     */
+    private HttpServletRequest createMockRequest(Map<String, String[]> paramMap) {
+        return (HttpServletRequest) Proxy.newProxyInstance(
+                HttpServletRequest.class.getClassLoader(),
+                new Class<?>[]{HttpServletRequest.class},
+                (proxy, method, args) -> {
+                    String methodName = method.getName();
+                    if ("getParameter".equals(methodName) && args != null && args.length == 1) {
+                        String[] values = paramMap.get((String) args[0]);
+                        return (values != null && values.length > 0) ? values[0] : null;
+                    }
+                    if ("getParameterValues".equals(methodName) && args != null && args.length == 1) {
+                        return paramMap.get((String) args[0]);
+                    }
+                    return null;
+                }
+        );
+    }
+
+    @Test
+    void buildCriteriaFromRequest_emptyRequestDefaults() {
+        HttpServletRequest req = createMockRequest(Map.of());
+        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+
+        assertNull(criteria.getName());
+        assertFalse(criteria.isExactName());
+        assertTrue(criteria.getSetCodeTerms().isEmpty());
+        assertTrue(criteria.getRarityTerms().isEmpty());
+        assertNull(criteria.getOracleText());
+        assertTrue(criteria.getSuperTypeTerms().isEmpty());
+        assertTrue(criteria.getCardTypeTerms().isEmpty());
+        assertTrue(criteria.getSubTypeTerms().isEmpty());
+        assertEquals("cards", criteria.getUniqueMode());
+        assertFalse(criteria.isIncludeExtras());
+        assertFalse(criteria.isIncludeVariations());
+        assertFalse(criteria.isIncludeMultilingual());
+    }
+
+    @Test
+    void buildCriteriaFromRequest_parsesSetAndRarityFilterTerms() {
+        Map<String, String[]> params = new HashMap<>();
+        params.put("setCode", new String[]{"lea", "bro"});
+        params.put("setCodeNegated", new String[]{"false", "true"});
+        params.put("setCodeJoin", new String[]{"AND", "AND"});
+
+        params.put("rarity", new String[]{"Rare", "Mythic"});
+        params.put("rarityNegated", new String[]{"false", "false"});
+        params.put("rarityJoin", new String[]{"AND", "OR"});
+
+        HttpServletRequest req = createMockRequest(params);
+        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+
+        List<SearchFilterTerm> sets = criteria.getSetCodeTerms();
+        assertEquals(2, sets.size());
+        assertEquals("lea", sets.get(0).getValue());
+        assertFalse(sets.get(0).isNegated());
+        assertEquals("bro", sets.get(1).getValue());
+        assertTrue(sets.get(1).isNegated());
+        assertFalse(sets.get(1).isJoinWithOr());
+
+        List<SearchFilterTerm> rarities = criteria.getRarityTerms();
+        assertEquals(2, rarities.size());
+        assertEquals("Rare", rarities.get(0).getValue());
+        assertEquals("Mythic", rarities.get(1).getValue());
+        assertTrue(rarities.get(1).isJoinWithOr());
+    }
+
+    @Test
+    void buildCriteriaFromRequest_parsesTypeFilterTermsWithNegationAndJoin() {
+        Map<String, String[]> params = new HashMap<>();
+        params.put("superType", new String[]{"Legendary", "Snow"});
+        params.put("superTypeNegated", new String[]{"false", "true"});
+        params.put("superTypeJoin", new String[]{"AND", "AND"});
+
+        params.put("cardType", new String[]{"Artifact", "Creature"});
+        params.put("cardTypeNegated", new String[]{"false", "false"});
+        params.put("cardTypeJoin", new String[]{"AND", "OR"});
+
+        params.put("subType", new String[]{"Human", "Time Lord", "Warrior"});
+        params.put("subTypeNegated", new String[]{"false", "false", "true"});
+        params.put("subTypeJoin", new String[]{"AND", "OR", "AND"});
+
+        HttpServletRequest req = createMockRequest(params);
+        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+
+        // Supertype: [IS Legendary] AND [NOT Snow]
+        List<SearchFilterTerm> superTypes = criteria.getSuperTypeTerms();
+        assertEquals(2, superTypes.size());
+        assertEquals("Legendary", superTypes.get(0).getValue());
+        assertFalse(superTypes.get(0).isNegated());
+        assertEquals("Snow", superTypes.get(1).getValue());
+        assertTrue(superTypes.get(1).isNegated());
+        assertFalse(superTypes.get(1).isJoinWithOr());
+
+        // Card Type: [IS Artifact] OR [IS Creature]
+        List<SearchFilterTerm> cardTypes = criteria.getCardTypeTerms();
+        assertEquals(2, cardTypes.size());
+        assertEquals("Artifact", cardTypes.get(0).getValue());
+        assertEquals("Creature", cardTypes.get(1).getValue());
+        assertTrue(cardTypes.get(1).isJoinWithOr());
+
+        // Subtype: [IS Human] OR [IS Time Lord] AND [NOT Warrior]
+        List<SearchFilterTerm> subTypes = criteria.getSubTypeTerms();
+        assertEquals(3, subTypes.size());
+        assertEquals("Human", subTypes.get(0).getValue());
+        assertFalse(subTypes.get(0).isNegated());
+        assertEquals("Time Lord", subTypes.get(1).getValue());
+        assertFalse(subTypes.get(1).isNegated());
+        assertTrue(subTypes.get(1).isJoinWithOr());
+        assertEquals("Warrior", subTypes.get(2).getValue());
+        assertTrue(subTypes.get(2).isNegated());
+        assertFalse(subTypes.get(2).isJoinWithOr());
+    }
+
+    @Test
+    void buildCriteriaFromRequest_handlesMissingNegationOrJoinArraysGracefully() {
+        Map<String, String[]> params = new HashMap<>();
+        params.put("subType", new String[]{"Elf", "Goblin"});
+        // Deliberately omit subTypeNegated and subTypeJoin
+
+        HttpServletRequest req = createMockRequest(params);
+        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+
+        List<SearchFilterTerm> subTypes = criteria.getSubTypeTerms();
+        assertEquals(2, subTypes.size());
+        assertFalse(subTypes.get(0).isNegated());
+        assertFalse(subTypes.get(0).isJoinWithOr());
+        assertFalse(subTypes.get(1).isNegated());
+        assertFalse(subTypes.get(1).isJoinWithOr());
+    }
+}

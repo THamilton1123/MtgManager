@@ -2,6 +2,7 @@ package com.magMan.persistence;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.SearchFilterTerm;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -44,9 +45,12 @@ class ScryfallDaoTest {
     @Test
     void buildQueryString_typesAndNumericOperators() {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
-        criteria.setSuperType("Legendary");
-        criteria.setType("Creature");
-        criteria.setSubType("Human Wizard");
+        criteria.setSuperTypeTerms(List.of(new SearchFilterTerm("Legendary", false, false)));
+        criteria.setCardTypeTerms(List.of(new SearchFilterTerm("Creature", false, false)));
+        criteria.setSubTypeTerms(List.of(
+                new SearchFilterTerm("Human", false, false),
+                new SearchFilterTerm("Wizard", false, false)
+        ));
         criteria.setCmcOperator("<=");
         criteria.setCmc(4);
         criteria.setPowerOperator(">=");
@@ -56,7 +60,25 @@ class ScryfallDaoTest {
         criteria.setLoyaltyOperator(">");
         criteria.setLoyalty("3");
 
-        String expected = "t:Legendary t:Creature t:Human t:Wizard cmc<=4 pow>=2 tou=3 loy>3 not:digital";
+        String expected = "t:legendary t:creature t:human t:wizard cmc<=4 pow>=2 tou=3 loy>3 not:digital";
+        assertEquals(expected, dao.buildQueryString(criteria));
+    }
+
+    @Test
+    void buildQueryString_gathererTypeNegationOrGroupingAndMultiWord() {
+        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        // (t:human OR t:elf) AND -t:"time lord"
+        criteria.setSubTypeTerms(List.of(
+                new SearchFilterTerm("Human", false, false),
+                new SearchFilterTerm("Elf", false, true),
+                new SearchFilterTerm("Time Lord", true, false)
+        ));
+        // -t:artifact
+        criteria.setCardTypeTerms(List.of(
+                new SearchFilterTerm("Artifact", true, false)
+        ));
+
+        String expected = "-t:artifact (t:human OR t:elf) -t:\"time lord\" not:digital";
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 
@@ -100,14 +122,35 @@ class ScryfallDaoTest {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
         criteria.setFormat("Commander");
         criteria.setLegality("Not Legal");
-        criteria.setSetCodes(List.of("lea", "bro"));
-        criteria.setRarities(List.of("Rare", "Mythic"));
+        criteria.setSetCodeTerms(List.of(
+                new SearchFilterTerm("lea", false, false),
+                new SearchFilterTerm("bro", false, true)
+        ));
+        criteria.setRarityTerms(List.of(
+                new SearchFilterTerm("Rare", false, false),
+                new SearchFilterTerm("Mythic", false, true)
+        ));
         criteria.setFlavorText("In the beginning");
         criteria.setArtistName("Christopher Rush");
         criteria.setLanguage("en");
 
         String expected = "(s:lea OR s:bro) (r:rare OR r:mythic) ft:\"In the beginning\" a:\"Christopher Rush\" lang:en " +
                 "-legal:commander not:digital";
+        assertEquals(expected, dao.buildQueryString(criteria));
+    }
+
+    @Test
+    void buildQueryString_negatedSetAndRarity() {
+        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        criteria.setSetCodeTerms(List.of(
+                new SearchFilterTerm("sld", true, false)
+        ));
+        criteria.setRarityTerms(List.of(
+                new SearchFilterTerm("Common", true, false),
+                new SearchFilterTerm("Uncommon", true, false)
+        ));
+
+        String expected = "-s:sld -r:common -r:uncommon not:digital";
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 

@@ -19,8 +19,11 @@
     <!-- This item is to support jQuery datatables. Learn more about datatables here:https://datatables.net -->
     <link rel="stylesheet" type="text/css" href="//cdn.datatables.net/1.10.13/css/jquery.dataTables.css">
 
+    <!-- DataTables & FixedHeader Extension (keeps table headers sticky on both desktop and horizontal mobile scroll) -->
+    <link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/fixedheader/3.1.2/css/fixedHeader.dataTables.min.css">
+
     <!-- Custom MTG Slate & Gold Theme -->
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/mtg-theme.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/mtg-theme.css?v=2">
 
     <!-- jQuery slim -->
     <script src="https://code.jquery.com/jquery-3.1.1.slim.js" integrity="sha256-5i/mQ300M779N2OVDrl16lbohwXNUdzL/R2aVUXyXWA="   crossorigin="anonymous"></script>
@@ -30,4 +33,8 @@
 
     <!-- This item is to support jQuery datatables. Learn more about datatables here:https://datatables.net -->
     <script type="text/javascript" charset="utf8" src="//cdn.datatables.net/1.10.13/js/jquery.dataTables.js"></script>
+
+    <!-- DataTables & FixedHeader Extension -->
+    <script type="text/javascript" charset="utf8" src="https://cdn.datatables.net/fixedheader/3.1.2/js/dataTables.fixedHeader.min.js"></script>
+
 </head>

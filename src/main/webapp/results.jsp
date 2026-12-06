@@ -124,7 +124,24 @@
 <script type="text/javascript" class="init">
     $(document).ready(function () {
         $('#cardTable').DataTable({
-            "dom": '<"top"lp>rt<"bottom"lp><"clear">'
+            "dom": '<"top"lp>rt<"bottom"lp><"clear">',
+            "fixedHeader": true,
+            "initComplete": function () {
+                const $bottom = $('#cardTable_wrapper .bottom');
+                $bottom.css({
+                    'position': 'relative',
+                    'display': 'flex',
+                    'align-items': 'center',
+                    'justify-content': 'space-between',
+                    'min-height': '46px'
+                });
+                $bottom.append(
+                    '<button type="button" class="btn btn-primary btn-sm" ' +
+                    'style="position: absolute; left: 50%; transform: translateX(-50%);" ' +
+                    'onclick="window.scrollTo({ top: 0, behavior: \'smooth\' });">' +
+                    '&uarr; Back to Top</button>'
+                );
+            }
         });
     });
 </script>

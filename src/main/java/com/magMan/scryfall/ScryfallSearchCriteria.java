@@ -2,7 +2,6 @@ package com.magMan.scryfall;
 
 import javax.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -11,12 +10,12 @@ import java.util.List;
 public class ScryfallSearchCriteria {
     private String name;          // Card name
     private boolean exactName = false; // true -> !"name", false -> name
-    private List<String> setCodes = new ArrayList<>(); // Set abbreviations (s:lea)
-    private List<String> rarities = new ArrayList<>(); // common, uncommon, rare, mythic (r:...)
+    private List<SearchFilterTerm> setCodeTerms = new ArrayList<>(); // Set abbreviations (s:lea)
+    private List<SearchFilterTerm> rarityTerms = new ArrayList<>(); // common, uncommon, rare, mythic (r:...)
     private String oracleText;    // Rules text (o:...)
-    private String superType;     // Supertype (t:...)
-    private String type;          // Type (t:...)
-    private String subType;       // Subtype (t:...)
+    private List<SearchFilterTerm> superTypeTerms = new ArrayList<>();
+    private List<SearchFilterTerm> cardTypeTerms = new ArrayList<>();
+    private List<SearchFilterTerm> subTypeTerms = new ArrayList<>();
     // Scryfall combines format and legality into a single keyword
     // (legal:commander, banned:modern, restricted:vintage).
     // If legality is "Not Legal", Scryfall uses -legal:format
@@ -64,17 +63,9 @@ public class ScryfallSearchCriteria {
         }
         criteria.setExactName("true".equals(req.getParameter("exactName")));
 
-        // Query filter: Set (supports multiple selections)
-        String[] setCodes = req.getParameterValues("setCode");
-        if (setCodes != null && setCodes.length > 0) {
-            criteria.setSetCodes(Arrays.asList(setCodes));
-        }
-
-        // Query filter: Rarity (supports multiple selections)
-        String[] rarities = req.getParameterValues("rarity");
-        if (rarities != null && rarities.length > 0) {
-            criteria.setRarities(Arrays.asList(rarities));
-        }
+        // Query filters: Set and Rarity (IS/NOT & AND/OR terms)
+        criteria.setSetCodeTerms(parseFilterTerms(req, "setCode", "setCodeNegated", "setCodeJoin"));
+        criteria.setRarityTerms(parseFilterTerms(req, "rarity", "rarityNegated", "rarityJoin"));
 
         // Query filter: Rules (Oracle) Text
         String oracleText = req.getParameter("oracleText");
@@ -82,14 +73,10 @@ public class ScryfallSearchCriteria {
             criteria.setOracleText(oracleText.trim());
         }
 
-        // Query filter: Supertype (supports multiple selections)
-        String[] superTypes = req.getParameterValues("superType");
-        if (superTypes != null && superTypes.length > 0) {
-            String joinedSuperTypes = String.join(" ", superTypes).trim();
-            if (!joinedSuperTypes.isEmpty()) {
-                criteria.setSuperType(joinedSuperTypes);
-            }
-        }
+        // Query filters: Supertype, Card Type, and Subtype (Gatherer-style IS/NOT & AND/OR terms)
+        criteria.setSuperTypeTerms(parseFilterTerms(req, "superType", "superTypeNegated", "superTypeJoin"));
+        criteria.setCardTypeTerms(parseFilterTerms(req, "cardType", "cardTypeNegated", "cardTypeJoin"));
+        criteria.setSubTypeTerms(parseFilterTerms(req, "subType", "subTypeNegated", "subTypeJoin"));
 
         // Query parameter: unique mode ("cards", "art", or "prints")
         String uniqueMode = req.getParameter("uniqueMode");
@@ -103,6 +90,34 @@ public class ScryfallSearchCriteria {
         criteria.setIncludeMultilingual("true".equals(req.getParameter("includeMultilingual")));
 
         return criteria;
+    }
+
+    private static List<SearchFilterTerm> parseFilterTerms(HttpServletRequest req,
+                                                           String valueParam,
+                                                           String negatedParam,
+                                                           String joinParam) {
+        List<SearchFilterTerm> result = new ArrayList<>();
+        String[] values = req.getParameterValues(valueParam);
+        if (values == null || values.length == 0) {
+            return result;
+        }
+
+        String[] negatedFlags = req.getParameterValues(negatedParam);
+        String[] joinFlags = req.getParameterValues(joinParam);
+
+        for (int i = 0; i < values.length; i++) {
+            String rawVal = values[i];
+            if (rawVal == null || rawVal.trim().isEmpty()) {
+                continue;
+            }
+            boolean isNegated = (negatedFlags != null && i < negatedFlags.length)
+                    && "true".equalsIgnoreCase(negatedFlags[i]);
+            boolean isOr = (i > 0 && joinFlags != null && i < joinFlags.length)
+                    && "OR".equalsIgnoreCase(joinFlags[i]);
+
+            result.add(new SearchFilterTerm(rawVal.trim(), isNegated, isOr));
+        }
+        return result;
     }
 
     public String getName() {
@@ -121,21 +136,13 @@ public class ScryfallSearchCriteria {
         this.exactName = exactName;
     }
 
-    public List<String> getSetCodes() {
-        return setCodes;
-    }
+    public List<SearchFilterTerm> getSetCodeTerms() { return setCodeTerms; }
 
-    public void setSetCodes(List<String> setCodes) {
-        this.setCodes = setCodes;
-    }
+    public void setSetCodeTerms(List<SearchFilterTerm> setCodeTerms) { this.setCodeTerms = setCodeTerms; }
 
-    public List<String> getRarities() {
-        return rarities;
-    }
+    public List<SearchFilterTerm> getRarityTerms() { return rarityTerms; }
 
-    public void setRarities(List<String> rarities) {
-        this.rarities = rarities;
-    }
+    public void setRarityTerms(List<SearchFilterTerm> rarityTerms) { this.rarityTerms = rarityTerms; }
 
     public String getOracleText() {
         return oracleText;
@@ -145,29 +152,17 @@ public class ScryfallSearchCriteria {
         this.oracleText = oracleText;
     }
 
-    public String getSuperType() {
-        return superType;
-    }
+    public List<SearchFilterTerm> getSuperTypeTerms() { return superTypeTerms; }
 
-    public void setSuperType(String superType) {
-        this.superType = superType;
-    }
+    public void setSuperTypeTerms(List<SearchFilterTerm> superTypeTerms) { this.superTypeTerms = superTypeTerms; }
 
-    public String getType() {
-        return type;
-    }
+    public List<SearchFilterTerm> getCardTypeTerms() { return cardTypeTerms; }
 
-    public void setType(String type) {
-        this.type = type;
-    }
+    public void setCardTypeTerms(List<SearchFilterTerm> cardTypeTerms) { this.cardTypeTerms = cardTypeTerms; }
 
-    public String getSubType() {
-        return subType;
-    }
+    public List<SearchFilterTerm> getSubTypeTerms() { return subTypeTerms; }
 
-    public void setSubType(String subType) {
-        this.subType = subType;
-    }
+    public void setSubTypeTerms(List<SearchFilterTerm> subTypeTerms) { this.subTypeTerms = subTypeTerms; }
 
     public String getLegality() {
         return legality;
