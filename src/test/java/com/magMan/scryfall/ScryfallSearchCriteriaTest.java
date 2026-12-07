@@ -51,6 +51,7 @@ class ScryfallSearchCriteriaTest {
         assertFalse(criteria.isIncludeExtras());
         assertFalse(criteria.isIncludeVariations());
         assertFalse(criteria.isIncludeMultilingual());
+        assertTrue(criteria.getLegalityTerms().isEmpty());
     }
 
     @Test
@@ -144,5 +145,31 @@ class ScryfallSearchCriteriaTest {
         assertFalse(subTypes.get(0).isJoinWithOr());
         assertFalse(subTypes.get(1).isNegated());
         assertFalse(subTypes.get(1).isJoinWithOr());
+    }
+
+    @Test
+    void buildCriteriaFromRequest_parsesLegalityTermsWithNegationAndJoin() {
+        Map<String, String[]> params = new HashMap<>();
+        params.put("legalityTerm", new String[]{"legal:commander", "banned:commander", "restricted:vintage"});
+        params.put("legalityTermNegated", new String[]{"false", "true", "false"});
+        params.put("legalityTermJoin", new String[]{"AND", "OR", "AND"});
+
+        HttpServletRequest req = createMockRequest(params);
+        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+
+        List<SearchFilterTerm> legalityTerms = criteria.getLegalityTerms();
+        assertEquals(3, legalityTerms.size());
+
+        assertEquals("legal:commander", legalityTerms.get(0).getValue());
+        assertFalse(legalityTerms.get(0).isNegated());
+        assertFalse(legalityTerms.get(0).isJoinWithOr());
+
+        assertEquals("banned:commander", legalityTerms.get(1).getValue());
+        assertTrue(legalityTerms.get(1).isNegated());
+        assertTrue(legalityTerms.get(1).isJoinWithOr());
+
+        assertEquals("restricted:vintage", legalityTerms.get(2).getValue());
+        assertFalse(legalityTerms.get(2).isNegated());
+        assertFalse(legalityTerms.get(2).isJoinWithOr());
     }
 }
