@@ -3,10 +3,7 @@ package com.magMan.persistence;
 import com.magMan.entity.Card;
 import com.magMan.scryfall.ScryfallSearchCriteria;
 import com.magMan.scryfall.SearchFilterTerm;
-import jakarta.persistence.criteria.CriteriaBuilder;
-import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Predicate;
-import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.*;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.hibernate.Session;
@@ -50,7 +47,7 @@ public class CollectionDao {
             CriteriaQuery<Card> query = builder.createQuery(Card.class);
             Root<Card> root = query.from(Card.class);
 
-            List<Predicate> predicates = buildPredicates(builder, root, ownerId.trim(), activeCriteria);
+            List<Predicate> predicates = buildPredicates(builder, query, root, ownerId.trim(), activeCriteria);
 
             query.select(root)
                     .where(builder.and(predicates.toArray(new Predicate[0])))
@@ -63,7 +60,7 @@ public class CollectionDao {
         }
     }
 
-    private List<Predicate> buildPredicates(CriteriaBuilder builder, Root<Card> root,
+    private List<Predicate> buildPredicates(CriteriaBuilder builder, CriteriaQuery<Card> query, Root<Card> root,
                                             String ownerId, ScryfallSearchCriteria criteria) {
         List<Predicate> predicates = new ArrayList<>();
         predicates.add(builder.equal(root.get("ownerId"), ownerId));
@@ -76,6 +73,7 @@ public class CollectionDao {
         addFilterTermPredicates(builder, root, predicates, "cardType", criteria.getCardTypeTerms(), true);
         addFilterTermPredicates(builder, root, predicates, "cardType", criteria.getSubTypeTerms(), true);
         addIncludeTogglePredicates(builder, root, predicates, criteria);
+        addLegalityTermPredicates(builder, query, root, predicates, criteria.getLegalityTerms());
 
         return predicates;
     }
@@ -127,6 +125,76 @@ public class CollectionDao {
             Predicate finalPredicate = term.isNegated()
                     ? builder.or(builder.isNull(root.get(fieldName)), builder.not(matchPredicate))
                     : matchPredicate;
+
+            if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
+                andGroups.add(currentOrGroup);
+                currentOrGroup = new ArrayList<>();
+            }
+            currentOrGroup.add(finalPredicate);
+        }
+
+        if (!currentOrGroup.isEmpty()) {
+            andGroups.add(currentOrGroup);
+        }
+
+        for (List<Predicate> orGroup : andGroups) {
+            if (orGroup.size() == 1) {
+                predicates.add(orGroup.get(0));
+            } else {
+                predicates.add(builder.or(orGroup.toArray(new Predicate[0])));
+            }
+        }
+    }
+
+    /**
+     * Appends JPA Criteria predicates for paired legality and format filter terms
+     * (e.g., "legal:commander", "not_legal:standard"), supporting IS/NOT negation
+     * and AND/OR grouping via correlated subqueries against the card_legalities collection.
+     *
+     * @param builder       the JPA CriteriaBuilder used to construct predicates
+     * @param query         the parent CriteriaQuery used to create correlated subqueries
+     * @param root          the root Card entity in the outer query
+     * @param predicates    the mutable list of top-level WHERE predicates to append to
+     * @param legalityTerms the parsed list of paired legality:format SearchFilterTerm objects
+     */
+    private void addLegalityTermPredicates(CriteriaBuilder builder, CriteriaQuery<Card> query,
+                                           Root<Card> root, List<Predicate> predicates,
+                                           List<SearchFilterTerm> legalityTerms) {
+        if (legalityTerms == null || legalityTerms.isEmpty()) {
+            return;
+        }
+
+        List<List<Predicate>> andGroups = new ArrayList<>();
+        List<Predicate> currentOrGroup = new ArrayList<>();
+
+        for (SearchFilterTerm term : legalityTerms) {
+            if (term == null || !isPresent(term.getValue())) {
+                continue;
+            }
+
+            String[] parts = term.getValue().trim().toLowerCase().split(":", 2);
+            if (parts.length != 2 || !isPresent(parts[0]) || !isPresent(parts[1])) {
+                continue;
+            }
+
+            String targetStatus = parts[0].trim().replace(' ', '_');
+            String targetFormat = parts[1].trim();
+
+            Subquery<Integer> subquery = query.subquery(Integer.class);
+            Root<Card> subRoot = subquery.from(Card.class);
+            MapJoin<Card, String, String> legalitiesJoin = subRoot.joinMap("legalities");
+
+            subquery.select(builder.literal(1))
+                    .where(
+                            builder.equal(subRoot.get("id"), root.get("id")),
+                            builder.equal(builder.lower(legalitiesJoin.key()), targetFormat),
+                            builder.equal(builder.lower(legalitiesJoin.value()), targetStatus)
+                    );
+
+            Predicate existsPredicate = builder.exists(subquery);
+            Predicate finalPredicate = term.isNegated()
+                    ? builder.not(existsPredicate)
+                    : existsPredicate;
 
             if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
                 andGroups.add(currentOrGroup);
