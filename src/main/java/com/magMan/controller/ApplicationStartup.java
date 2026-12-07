@@ -61,5 +61,12 @@ public class ApplicationStartup extends HttpServlet implements PropertiesLoader 
         context.setAttribute("superTypes", scryfallDao.getAllSuperTypes());
         context.setAttribute("cardTypes", scryfallDao.getAllCardTypes());
         context.setAttribute("subTypes", scryfallDao.getAllSubtypes());
+
+        // Add all four MTG legality statuses as a context attribute for dropdown search field in index.jsp
+        context.setAttribute("legalityStatuses",
+                List.of("Legal", "Not Legal", "Restricted", "Banned"));
+
+        // Add all MTG formats fetched dynamically from Scryfall
+        context.setAttribute("formats", scryfallDao.getAllFormats());
     }
 }
