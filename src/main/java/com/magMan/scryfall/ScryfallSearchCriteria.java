@@ -19,8 +19,7 @@ public class ScryfallSearchCriteria {
     // Scryfall combines format and legality into a single keyword
     // (legal:commander, banned:modern, restricted:vintage).
     // If legality is "Not Legal", Scryfall uses -legal:format
-    private String legality;      // Legal, Not Legal, Banned, Restricted (paired with format)
-    private String format;        // Standard, Commander, Vintage, Legacy, etc. (paired with legality)
+    private List<SearchFilterTerm> legalityTerms = new ArrayList<>(); // Paired legality:format (e.g., legal:commander, not_legal:standard)
     // Because manaCost uses {2}{U}, JAX-RS WebTarget.queryParam() will throw an IllegalArgumentException
     // if { and } aren't escaped or if the URI template parser sees them. Replacing { with %7B and } with %7D
     // (or passing a pre-encoded URI) prevents that crash.
@@ -77,6 +76,9 @@ public class ScryfallSearchCriteria {
         criteria.setSuperTypeTerms(parseFilterTerms(req, "superType", "superTypeNegated", "superTypeJoin"));
         criteria.setCardTypeTerms(parseFilterTerms(req, "cardType", "cardTypeNegated", "cardTypeJoin"));
         criteria.setSubTypeTerms(parseFilterTerms(req, "subType", "subTypeNegated", "subTypeJoin"));
+
+        // Query filters: Paired Legality + Format (IS/NOT & AND/OR terms, e.g. "legal:commander")
+        criteria.setLegalityTerms(parseFilterTerms(req, "legalityTerm", "legalityTermNegated", "legalityTermJoin"));
 
         // Query parameter: unique mode ("cards", "art", or "prints")
         String uniqueMode = req.getParameter("uniqueMode");
@@ -164,21 +166,9 @@ public class ScryfallSearchCriteria {
 
     public void setSubTypeTerms(List<SearchFilterTerm> subTypeTerms) { this.subTypeTerms = subTypeTerms; }
 
-    public String getLegality() {
-        return legality;
-    }
+    public List<SearchFilterTerm> getLegalityTerms() { return legalityTerms; }
 
-    public void setLegality(String legality) {
-        this.legality = legality;
-    }
-
-    public String getFormat() {
-        return format;
-    }
-
-    public void setFormat(String format) {
-        this.format = format;
-    }
+    public void setLegalityTerms(List<SearchFilterTerm> legalityTerms) { this.legalityTerms = legalityTerms; }
 
     public String getManaCost() {
         return manaCost;
