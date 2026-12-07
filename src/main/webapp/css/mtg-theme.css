@@ -3,7 +3,7 @@
 body {
     background-color: #16191d;
     color: #e4e6eb;
-    padding-bottom: 40px;
+    padding-bottom: 80px;
 }
 
 h1, h2, h3, h4, .navbar-brand {
@@ -286,6 +286,23 @@ table.fixedHeader-locked > thead > tr > th {
     padding: 12px 20px;
     margin-bottom: 22px;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.85);
+}
+
+/* Sticky Bottom Submit/Clear Action Bar on index.jsp */
+.mtg-sticky-bottom-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1020;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    background-color: #101216;
+    border: 2px solid #d4af37;
+    border-radius: 6px;
+    padding: 12px 20px;
+    margin-top: 20px;
+    box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.85);
 }
 
 .mtg-bar-section {
