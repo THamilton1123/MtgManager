@@ -363,35 +363,13 @@
                 <div class="col-md-6">
                 </div>
             </div>
-
-            <!-- Form Submit Buttons -->
-            <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #383e48; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;">
-                <div style="justify-self: start;">
-                    <button type="submit" name="submit" value="viewAllCollection" class="btn btn-default"
-                            onclick="document.getElementById('searchForm').action='searchCard';">
-                        View All Collection
-                    </button>
-                </div>
-                <div style="display: flex; gap: 8px; justify-self: center;">
-                    <button type="submit" name="submit" value="search" class="btn btn-primary">Search</button>
-                    <button type="reset" class="btn btn-warning" onclick="resetSearchForm();">Clear</button>
-                </div>
-                <div></div>
-            </div>
+        </div>
+        <!-- Sticky Bottom Submit/Clear Action Bar -->
+        <div class="mtg-sticky-bottom-bar">
+            <button type="submit" name="submit" value="search" class="btn btn-primary">Search</button>
+            <button type="reset" class="btn btn-warning" onclick="resetSearchForm();">Clear</button>
         </div>
     </form>
-
-        <div class="mtg-filter-box">
-            <h4>Quick Lookup by Scryfall UUID</h4>
-            <form action="searchScryfall" class="form-inline">
-                <div class="form-group">
-                    <label for="scryfallUuid">By UUID:</label>
-                    <input type="text" class="form-control" id="scryfallUuid" name="scryfallUuid"
-                           placeholder="Enter card uuid">
-                </div>
-                <button type="submit" name="submit" value="searchByUuid" class="btn btn-primary">Search</button>
-            </form>
-        </div>
     </c:otherwise>
     </c:choose>
 </div>
