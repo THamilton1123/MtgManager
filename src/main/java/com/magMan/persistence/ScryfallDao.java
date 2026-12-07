@@ -347,6 +347,79 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
+     * Dynamically fetches all supported MTG formats by inspecting the "legalities"
+     * object on a canonical card ("Lightning Bolt") from Scryfall's API.
+     *
+     * @return Map of raw Scryfall format key -> display label, sorted alphabetically by display label
+     */
+    public Map<String, String> getAllFormats() {
+        List<Map.Entry<String, String>> entries = new ArrayList<>();
+
+        Client client = ClientBuilder.newClient();
+        WebTarget target = client.target(SCRY_CARDS_URI + "named")
+                .queryParam("exact", "Lightning Bolt");
+        JsonNode dataNode = executeAndExtractDataNode(target);
+
+        if (dataNode != null && dataNode.isArray() && !dataNode.isEmpty()) {
+            JsonNode legalitiesNode = dataNode.get(0).get("legalities");
+            if (legalitiesNode != null && legalitiesNode.isObject()) {
+                Iterator<String> fieldNames = legalitiesNode.fieldNames();
+                while (fieldNames.hasNext()) {
+                    String rawFormat = fieldNames.next().trim().toLowerCase();
+                    if (isPresent(rawFormat)) {
+                        entries.add(Map.entry(rawFormat, formatDisplayLabel(rawFormat)));
+                    }
+                }
+            }
+        } else {
+            logger.warn("Could not fetch live formats from Scryfall /cards/named.");
+        }
+
+        entries.sort(Map.Entry.comparingByValue(String.CASE_INSENSITIVE_ORDER));
+
+        Map<String, String> sortedFormats = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : entries) {
+            sortedFormats.put(entry.getKey(), entry.getValue());
+        }
+        return sortedFormats;
+    }
+
+    /**
+     * Algorithmically converts raw Scryfall format keys (e.g., "paupercommander",
+     * "standardbrawl", "predh", "tlr") into readable display labels.
+     *
+     * @param rawFormatKey
+     * @return
+     */
+    private String formatDisplayLabel(String rawFormatKey) {
+        String spaced = rawFormatKey
+                .replace('_', ' ')
+                .replace('-', ' ')
+                .replaceAll("(?<=[a-z])(brawl|commander|school)$", " $1");
+
+        String[] parts = spaced.trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (String part : parts) {
+            if (!part.isEmpty()) {
+                if (sb.length() > 0) {
+                    sb.append(' ');
+                }
+                if (!part.matches(".*[aeiouy].*")) {
+                    sb.append(part.toUpperCase());
+                } else if (part.endsWith("dh") && part.length() > 2) {
+                    sb.append(Character.toUpperCase(part.charAt(0)))
+                            .append(part.substring(1, part.length() - 2).toLowerCase())
+                            .append("DH");
+                } else {
+                    sb.append(Character.toUpperCase(part.charAt(0)))
+                            .append(part.substring(1).toLowerCase());
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
      *
      * @param uuid
      * @return
