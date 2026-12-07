@@ -75,6 +75,11 @@
                                     <input type="hidden" name="cardLanguage" value="${card.cardLanguage}">
                                     <input type="hidden" name="illustrationId" value="${card.illustrationId}">
                                     <input type="hidden" name="scryfallOracleId" value="${card.scryfallOracleId}">
+                                    <c:set var="legalitiesParam" value="" />
+                                    <c:forEach items="${card.legalities}" var="entry" varStatus="loop">
+                                        <c:set var="legalitiesParam" value="${legalitiesParam}${loop.first ? '' : ','}${entry.key}:${entry.value}" />
+                                    </c:forEach>
+                                    <input type="hidden" name="cardLegalities" value="<c:out value='${legalitiesParam}'/>">
 
                                     <label for="add-qty-${card.scryfallUuid}" style="margin: 0; font-size: 0.9em;">Add Qty:</label>
                                     <input type="number" id="add-qty-${card.scryfallUuid}" name="quantity" value="1" min="1"
