@@ -139,7 +139,8 @@
                                             <a href="#" class="type-filter-option" data-group="setCode"
                                                data-value="<c:out value='${set.setCode}'/>"
                                                data-label="<c:out value='${set.setName} (${set.setCode.toUpperCase()})'/>"
-                                               onclick="addTypeFilterChip('setCode', this.getAttribute('data-value'), this.getAttribute('data-label')); return false;"
+                                               onclick="addTypeFilterChip('setCode', this.getAttribute('data-value'),
+                                                        this.getAttribute('data-label')); return false;"
                                                style="padding: 4px 8px;">
                                                 <c:if test="${not empty set.setIconUri}">
                                                     <img src="${set.setIconUri}" alt="" style="width: 16px; height: 16px; margin: 0 4px 0 0; vertical-align: text-bottom;">
@@ -172,7 +173,8 @@
                                             <a href="#" class="type-filter-option" data-group="rarity"
                                                data-value="${r.toLowerCase()}"
                                                data-label="<c:out value='${r}'/>"
-                                               onclick="addTypeFilterChip('rarity', this.getAttribute('data-value'), this.getAttribute('data-label')); return false;"
+                                               onclick="addTypeFilterChip('rarity', this.getAttribute('data-value'),
+                                                        this.getAttribute('data-label')); return false;"
                                                style="padding: 4px 8px;">
                                                 <c:out value="${r}"/>
                                             </a>
@@ -274,7 +276,8 @@
                                     </li>
                                     <c:forEach var="sub" items="${subTypes}">
                                         <li class="filterable-option">
-                                            <a href="#" class="type-filter-option" data-group="subType" data-value="<c:out value='${sub}'/>"
+                                            <a href="#" class="type-filter-option" data-group="subType"
+                                               data-value="<c:out value='${sub}'/>"
                                                onclick="addTypeFilterChip('subType', this.getAttribute('data-value')); return false;"
                                                style="padding: 4px 8px;">
                                                 <c:out value="${sub}"/>
@@ -286,6 +289,73 @@
                             <div id="subTypeChips" class="type-filter-chip-container"
                                  style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;"></div>
                         </div>
+                    </div>
+
+                    <!-- Row 8: Legality & Format (Side-by-Side Paired Selector + IS/NOT & AND/OR Chip Builder) -->
+                    <div class="form-group">
+                        <label>Legality &amp; Format:</label>
+                        <div style="display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+                            <!-- Legality Dropdown -->
+                            <div class="dropdown" style="flex-shrink: 0;">
+                                <button class="btn btn-default dropdown-toggle" type="button" id="legalityStatusDropdownBtn"
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <span id="legalityStatusBtnLabel">-- Select Legality --</span>
+                                    <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu" aria-labelledby="legalityStatusDropdownBtn"
+                                    style="padding: 6px 10px; min-width: 180px;">
+                                    <c:forEach var="status" items="${legalityStatuses}">
+                                        <li>
+                                            <a href="#"
+                                               data-value="${status.toLowerCase().replace(' ', '_')}"
+                                               data-label="<c:out value='${status}'/>"
+                                               onclick="selectLegalityPart('status', this.getAttribute('data-value'),
+                                                        this.getAttribute('data-label')); return false;"
+                                               style="padding: 4px 8px;">
+                                                <c:out value="${status}"/>
+                                            </a>
+                                        </li>
+                                    </c:forEach>
+                                </ul>
+                            </div>
+
+                            <!-- Format Dropdown (Searchable) -->
+                            <div class="dropdown" style="flex-shrink: 0;">
+                                <button class="btn btn-default dropdown-toggle" type="button" id="legalityFormatDropdownBtn"
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
+                                        onclick="setTimeout(function()
+                                                { document.getElementById('formatSearchInput').focus(); }, 50);">
+                                    <span id="legalityFormatBtnLabel">-- Select Format --</span>
+                                    <span class="caret"></span>
+                                </button>
+                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="legalityFormatDropdownBtn"
+                                    style="padding: 8px 14px; min-width: 230px; max-height: 280px; overflow-y: auto;">
+                                    <li style="position: sticky; top: 0; background: #fff; z-index: 2; padding-bottom: 6px;">
+                                        <input type="text" id="formatSearchInput" class="form-control input-sm"
+                                               placeholder="Filter formats..."
+                                               oninput="filterDropdownOptions(this)"
+                                               onkeydown="if(event.key === 'Enter'){ event.preventDefault(); }">
+                                    </li>
+                                    <c:forEach var="fmtEntry" items="${formats}">
+                                        <li class="filterable-option">
+                                            <a href="#"
+                                               data-value="<c:out value='${fmtEntry.key}'/>"
+                                               data-label="<c:out value='${fmtEntry.value}'/>"
+                                               onclick="selectLegalityPart('format', this.getAttribute('data-value'),
+                                                        this.getAttribute('data-label')); return false;"
+                                               style="padding: 4px 8px;">
+                                                <c:out value="${fmtEntry.value}"/>
+                                            </a>
+                                        </li>
+                                    </c:forEach>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Active Legality + Format Chips -->
+                        <div id="legalityTermChips" class="type-filter-chip-container"
+                             style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+                             margin-top: 8px;"></div>
                     </div>
                 </div>
 
@@ -343,7 +413,8 @@
         rarity: [],
         superType: [],
         cardType: [],
-        subType: []
+        subType: [],
+        legalityTerm: []
     };
 
     const defaultJoinByGroup = {
@@ -351,7 +422,8 @@
         rarity: 'OR',
         superType: 'AND',
         cardType: 'AND',
-        subType: 'AND'
+        subType: 'AND',
+        legalityTerm: 'AND'
     };
 
     function addTypeFilterChip(group, value, displayLabel) {
@@ -366,6 +438,57 @@
             join: defaultJoinByGroup[group] || 'AND'
         });
         renderTypeFilterChips(group);
+    }
+
+    const pendingLegalityPair = {
+        statusValue: null,
+        statusLabel: null,
+        formatValue: null,
+        formatLabel: null
+    };
+
+    function resetPendingLegalityPair() {
+        pendingLegalityPair.statusValue = null;
+        pendingLegalityPair.statusLabel = null;
+        pendingLegalityPair.formatValue = null;
+        pendingLegalityPair.formatLabel = null;
+
+        const statusLabelEl = document.getElementById('legalityStatusBtnLabel');
+        const formatLabelEl = document.getElementById('legalityFormatBtnLabel');
+        if (statusLabelEl) statusLabelEl.textContent = '-- Select Legality --';
+        if (formatLabelEl) formatLabelEl.textContent = '-- Select Format --';
+
+        const formatSearch = document.getElementById('formatSearchInput');
+        if (formatSearch) {
+            formatSearch.value = '';
+            filterDropdownOptions(formatSearch);
+        }
+    }
+
+    function selectLegalityPart(partType, value, label) {
+        if (!value) return;
+
+        if (partType === 'status') {
+            pendingLegalityPair.statusValue = value;
+            pendingLegalityPair.statusLabel = label || value;
+            document.getElementById('legalityStatusBtnLabel').textContent = pendingLegalityPair.statusLabel;
+        } else if (partType === 'format') {
+            pendingLegalityPair.formatValue = value;
+            pendingLegalityPair.formatLabel = label || value;
+            document.getElementById('legalityFormatBtnLabel').textContent = pendingLegalityPair.formatLabel;
+            // Close the multi-select-menu dropdown manually since click propagation is stopped on it
+            const formatDropdown = document.getElementById('legalityFormatDropdownBtn').closest('.dropdown');
+            if (formatDropdown) {
+                formatDropdown.classList.remove('open');
+            }
+        }
+
+        if (pendingLegalityPair.statusValue && pendingLegalityPair.formatValue) {
+            const combinedValue = pendingLegalityPair.statusValue + ':' + pendingLegalityPair.formatValue;
+            const combinedLabel = pendingLegalityPair.statusLabel + ' in ' + pendingLegalityPair.formatLabel;
+            addTypeFilterChip('legalityTerm', combinedValue, combinedLabel);
+            resetPendingLegalityPair();
+        }
     }
 
     function toggleTypeNegated(group, index) {
@@ -468,6 +591,8 @@
                 typeFilterState[group] = [];
                 renderTypeFilterChips(group);
             });
+
+            resetPendingLegalityPair();
         }, 0);
     }
 </script>
