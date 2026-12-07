@@ -120,8 +120,9 @@ class ScryfallDaoTest {
     @Test
     void buildQueryString_formatLegalitySetRarityFlavorArtistLanguage() {
         ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
-        criteria.setFormat("Commander");
-        criteria.setLegality("Not Legal");
+        criteria.setLegalityTerms(List.of(
+                new SearchFilterTerm("not_legal:commander", false, false)
+        ));
         criteria.setSetCodeTerms(List.of(
                 new SearchFilterTerm("lea", false, false),
                 new SearchFilterTerm("bro", false, true)
@@ -151,6 +152,21 @@ class ScryfallDaoTest {
         ));
 
         String expected = "-s:sld -r:common -r:uncommon not:digital";
+        assertEquals(expected, dao.buildQueryString(criteria));
+    }
+
+    @Test
+    void buildQueryString_compoundLegalityAndOrNotLogic() {
+        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        // (legal:commander OR -banned:commander) AND restricted:vintage AND legal:standard
+        criteria.setLegalityTerms(List.of(
+                new SearchFilterTerm("legal:commander", false, false),
+                new SearchFilterTerm("banned:commander", true, true),
+                new SearchFilterTerm("restricted:vintage", false, false),
+                new SearchFilterTerm("not_legal:standard", true, false)
+        ));
+
+        String expected = "(legal:commander OR -banned:commander) restricted:vintage legal:standard not:digital";
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 
@@ -225,5 +241,17 @@ class ScryfallDaoTest {
     void searchScryfall_emptyCriteriaReturnsNullWithoutCallingApi() {
         JsonNode results = dao.searchScryfall(new ScryfallSearchCriteria());
         assertNull(results);
+    }
+
+    @Test
+    void getAllFormats_returnsDynamicallyFormattedLiveFormats() {
+        var formats = dao.getAllFormats();
+
+        assertNotNull(formats);
+        assertFalse(formats.isEmpty(), "Expected live formats map from Scryfall");
+        assertEquals("Commander", formats.get("commander"));
+        assertEquals("Pauper Commander", formats.get("paupercommander"));
+        assertEquals("Standard Brawl", formats.get("standardbrawl"));
+        assertEquals("PreDH", formats.get("predh"));
     }
 }
