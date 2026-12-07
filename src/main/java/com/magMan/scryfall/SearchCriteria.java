@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * The type Scryfall search criteria.
  */
-public class ScryfallSearchCriteria {
+public class SearchCriteria {
     private String name;          // Card name
     private boolean exactName = false; // true -> !"name", false -> name
     private List<SearchFilterTerm> setCodeTerms = new ArrayList<>(); // Set abbreviations (s:lea)
@@ -45,15 +45,15 @@ public class ScryfallSearchCriteria {
     private boolean includeVariations = false;
     private boolean includeMultilingual = false;
 
-    public ScryfallSearchCriteria() {}
+    public SearchCriteria() {}
 
     /**
      *
      * @param req
      * @return
      */
-    public static ScryfallSearchCriteria buildCriteriaFromRequest(HttpServletRequest req) {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+    public static SearchCriteria buildCriteriaFromRequest(HttpServletRequest req) {
+        SearchCriteria criteria = new SearchCriteria();
 
         // Query filter: Card Name
         String searchName = req.getParameter("searchName");

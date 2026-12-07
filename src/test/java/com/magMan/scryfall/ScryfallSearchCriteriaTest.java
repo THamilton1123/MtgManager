@@ -37,7 +37,7 @@ class ScryfallSearchCriteriaTest {
     @Test
     void buildCriteriaFromRequest_emptyRequestDefaults() {
         HttpServletRequest req = createMockRequest(Map.of());
-        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+        SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
 
         assertNull(criteria.getName());
         assertFalse(criteria.isExactName());
@@ -66,7 +66,7 @@ class ScryfallSearchCriteriaTest {
         params.put("rarityJoin", new String[]{"AND", "OR"});
 
         HttpServletRequest req = createMockRequest(params);
-        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+        SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
 
         List<SearchFilterTerm> sets = criteria.getSetCodeTerms();
         assertEquals(2, sets.size());
@@ -99,7 +99,7 @@ class ScryfallSearchCriteriaTest {
         params.put("subTypeJoin", new String[]{"AND", "OR", "AND"});
 
         HttpServletRequest req = createMockRequest(params);
-        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+        SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
 
         // Supertype: [IS Legendary] AND [NOT Snow]
         List<SearchFilterTerm> superTypes = criteria.getSuperTypeTerms();
@@ -137,7 +137,7 @@ class ScryfallSearchCriteriaTest {
         // Deliberately omit subTypeNegated and subTypeJoin
 
         HttpServletRequest req = createMockRequest(params);
-        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+        SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
 
         List<SearchFilterTerm> subTypes = criteria.getSubTypeTerms();
         assertEquals(2, subTypes.size());
@@ -155,7 +155,7 @@ class ScryfallSearchCriteriaTest {
         params.put("legalityTermJoin", new String[]{"AND", "OR", "AND"});
 
         HttpServletRequest req = createMockRequest(params);
-        ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+        SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
 
         List<SearchFilterTerm> legalityTerms = criteria.getLegalityTerms();
         assertEquals(3, legalityTerms.size());

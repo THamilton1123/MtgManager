@@ -1,7 +1,7 @@
 package com.magMan.persistence;
 
 import com.magMan.entity.Card;
-import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.SearchCriteria;
 import com.magMan.scryfall.SearchFilterTerm;
 import jakarta.persistence.criteria.*;
 import org.apache.logging.log4j.LogManager;
@@ -28,19 +28,19 @@ public class CollectionDao {
     private final Logger logger = LogManager.getLogger(this.getClass());
 
     /**
-     * Searches a user's collection in MySQL using the same ScryfallSearchCriteria model
+     * Searches a user's collection in MySQL using the same SearchCriteria model
      * populated from index.jsp.
      *
      * @param ownerId  the unique Cognito/owner ID of the logged-in user
      * @param criteria the parsed search criteria from the HTTP request
      * @return matching cards in the user's collection, ordered by card name
      */
-    public List<Card> searchCollection(String ownerId, ScryfallSearchCriteria criteria) {
+    public List<Card> searchCollection(String ownerId, SearchCriteria criteria) {
         if (!isPresent(ownerId)) {
             return new ArrayList<>();
         }
 
-        ScryfallSearchCriteria activeCriteria = (criteria != null) ? criteria : new ScryfallSearchCriteria();
+        SearchCriteria activeCriteria = (criteria != null) ? criteria : new SearchCriteria();
 
         try (Session session = SessionFactoryProvider.getSessionFactory().openSession()) {
             CriteriaBuilder builder = session.getCriteriaBuilder();
@@ -61,7 +61,7 @@ public class CollectionDao {
     }
 
     private List<Predicate> buildPredicates(CriteriaBuilder builder, CriteriaQuery<Card> query, Root<Card> root,
-                                            String ownerId, ScryfallSearchCriteria criteria) {
+                                            String ownerId, SearchCriteria criteria) {
         List<Predicate> predicates = new ArrayList<>();
         predicates.add(builder.equal(root.get("ownerId"), ownerId));
 
@@ -79,7 +79,7 @@ public class CollectionDao {
     }
 
     private void addNamePredicate(CriteriaBuilder builder, Root<Card> root,
-                                  List<Predicate> predicates, ScryfallSearchCriteria criteria) {
+                                  List<Predicate> predicates, SearchCriteria criteria) {
         if (!isPresent(criteria.getName())) {
             return;
         }
@@ -217,7 +217,7 @@ public class CollectionDao {
     }
 
     private void addIncludeTogglePredicates(CriteriaBuilder builder, Root<Card> root,
-                                            List<Predicate> predicates, ScryfallSearchCriteria criteria) {
+                                            List<Predicate> predicates, SearchCriteria criteria) {
         if (!criteria.isIncludeExtras()) {
             predicates.add(builder.or(
                     builder.isNull(root.get("cardSetType")),

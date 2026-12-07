@@ -1,7 +1,7 @@
 package com.magMan.persistence;
 
 import com.magMan.entity.Card;
-import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.SearchCriteria;
 import com.magMan.scryfall.SearchFilterTerm;
 import com.magMan.util.Database;
 import org.junit.jupiter.api.AfterAll;
@@ -29,7 +29,7 @@ class CollectionDaoTest {
 
     @Test
     void searchCollectionEmptyCriteriaReturnsAllOwnerCardsSorted() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         List<Card> results = collectionDao.searchCollection(OWNER_ONE, criteria);
 
         assertEquals(4, results.size());
@@ -41,7 +41,7 @@ class CollectionDaoTest {
 
     @Test
     void searchCollectionInvalidOwnerReturnsEmptyList() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         assertTrue(collectionDao.searchCollection(null, criteria).isEmpty());
         assertTrue(collectionDao.searchCollection("   ", criteria).isEmpty());
         assertTrue(collectionDao.searchCollection("non-existent-owner", criteria).isEmpty());
@@ -49,7 +49,7 @@ class CollectionDaoTest {
 
     @Test
     void searchCollectionPartialNameSuccess() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setName("in");
         criteria.setExactName(false);
 
@@ -61,7 +61,7 @@ class CollectionDaoTest {
 
     @Test
     void searchCollectionExactNameSuccess() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setName("counterspell");
         criteria.setExactName(true);
 
@@ -75,7 +75,7 @@ class CollectionDaoTest {
 
     @Test
     void searchCollectionMultipleSetCodesSuccess() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setSetCodeTerms(List.of(
                 new SearchFilterTerm("dsc", false, false),
                 new SearchFilterTerm("cmm", false, true)
@@ -89,7 +89,7 @@ class CollectionDaoTest {
 
     @Test
     void searchCollectionMultipleRaritiesSuccess() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setRarityTerms(List.of(
                 new SearchFilterTerm("mythic", false, false),
                 new SearchFilterTerm("rare", false, true)
@@ -104,7 +104,7 @@ class CollectionDaoTest {
     @Test
     void searchCollectionNegatedRaritySuccess() {
         // OWNER_TWO has: Jace (rare), Omniscience (mythic), Tinker (uncommon), Welding Jar (common)
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setRarityTerms(List.of(
                 new SearchFilterTerm("mythic", true, false)
         ));
@@ -118,7 +118,7 @@ class CollectionDaoTest {
 
     @Test
     void searchCollectionOracleTextSuccess() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setOracleText("without paying their mana costs");
 
         List<Card> results = collectionDao.searchCollection(OWNER_TWO, criteria);
@@ -128,7 +128,7 @@ class CollectionDaoTest {
 
     @Test
     void searchCollectionSuperTypeSuccess() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setSuperTypeTerms(List.of(new SearchFilterTerm("legendary", false, false)));
 
         List<Card> results = collectionDao.searchCollection(OWNER_ONE, criteria);
@@ -140,7 +140,7 @@ class CollectionDaoTest {
     void searchCollectionTypeAndSubtypeGathererLogicSuccess() {
         // OWNER_ONE cards:
         // Counterspell (Instant), Island (Basic Land - Island), Sol Ring (Artifact), Urza (Legendary Creature - Human Artificer)
-        ScryfallSearchCriteria orCriteria = new ScryfallSearchCriteria();
+        SearchCriteria orCriteria = new SearchCriteria();
         orCriteria.setCardTypeTerms(List.of(
                 new SearchFilterTerm("Instant", false, false),
                 new SearchFilterTerm("Artifact", false, true)
@@ -152,7 +152,7 @@ class CollectionDaoTest {
         assertEquals("Sol Ring", instantOrArtifact.get(1).getCardName());
 
         // Subtype IS Human AND NOT Wizard -> matches Urza (Human Artificer)
-        ScryfallSearchCriteria subTypeCriteria = new ScryfallSearchCriteria();
+        SearchCriteria subTypeCriteria = new SearchCriteria();
         subTypeCriteria.setSubTypeTerms(List.of(
                 new SearchFilterTerm("Human", false, false),
                 new SearchFilterTerm("Wizard", true, false)
@@ -165,7 +165,7 @@ class CollectionDaoTest {
 
     @Test
     void searchCollectionCombinedFiltersSuccess() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setOracleText("Add {C}{C}");
         criteria.setSetCodeTerms(List.of(
                 new SearchFilterTerm("dsc", false, false),
@@ -206,12 +206,12 @@ class CollectionDaoTest {
         cardDao.insert(japaneseCard);
 
         // Default criteria excludes extras, variations, and non-English cards (returns original 4)
-        ScryfallSearchCriteria defaultCriteria = new ScryfallSearchCriteria();
+        SearchCriteria defaultCriteria = new SearchCriteria();
         defaultCriteria.setUniqueMode("prints");
         assertEquals(4, collectionDao.searchCollection(OWNER_ONE, defaultCriteria).size());
 
         // Enabling all three include flags returns all 7 printings
-        ScryfallSearchCriteria includeAllCriteria = new ScryfallSearchCriteria();
+        SearchCriteria includeAllCriteria = new SearchCriteria();
         includeAllCriteria.setUniqueMode("prints");
         includeAllCriteria.setIncludeExtras(true);
         includeAllCriteria.setIncludeVariations(true);
@@ -230,17 +230,17 @@ class CollectionDaoTest {
         cardDao.insert(altArtCounterspell);
 
         // "cards" mode collapses by scryfallOracleId -> 4 unique cards
-        ScryfallSearchCriteria uniqueCards = new ScryfallSearchCriteria();
+        SearchCriteria uniqueCards = new SearchCriteria();
         uniqueCards.setUniqueMode("cards");
         assertEquals(4, collectionDao.searchCollection(OWNER_ONE, uniqueCards).size());
 
         // "art" mode keeps distinct illustrationIds -> 5 unique artworks
-        ScryfallSearchCriteria uniqueArt = new ScryfallSearchCriteria();
+        SearchCriteria uniqueArt = new SearchCriteria();
         uniqueArt.setUniqueMode("art");
         assertEquals(5, collectionDao.searchCollection(OWNER_ONE, uniqueArt).size());
 
         // "prints" mode keeps all printings -> 5 printings
-        ScryfallSearchCriteria uniquePrints = new ScryfallSearchCriteria();
+        SearchCriteria uniquePrints = new SearchCriteria();
         uniquePrints.setUniqueMode("prints");
         assertEquals(5, collectionDao.searchCollection(OWNER_ONE, uniquePrints).size());
     }
@@ -248,7 +248,7 @@ class CollectionDaoTest {
     @Test
     void searchCollectionSingleAndNegatedLegalitySuccess() {
         // OWNER_ONE: only Sol Ring is restricted in vintage
-        ScryfallSearchCriteria restrictedVintage = new ScryfallSearchCriteria();
+        SearchCriteria restrictedVintage = new SearchCriteria();
         restrictedVintage.setLegalityTerms(List.of(
                 new SearchFilterTerm("restricted:vintage", false, false)
         ));
@@ -258,7 +258,7 @@ class CollectionDaoTest {
         assertEquals("Sol Ring", vintageRestricted.get(0).getCardName());
 
         // OWNER_TWO: Tinker is banned in commander; NOT banned in commander returns Jace, Omniscience, Welding Jar
-        ScryfallSearchCriteria notBannedCommander = new ScryfallSearchCriteria();
+        SearchCriteria notBannedCommander = new SearchCriteria();
         notBannedCommander.setLegalityTerms(List.of(
                 new SearchFilterTerm("banned:commander", true, false)
         ));
@@ -273,7 +273,7 @@ class CollectionDaoTest {
     @Test
     void searchCollectionCompoundAndOrLegalityLogicSuccess() {
         // OWNER_ONE: (IS legal in standard) OR (IS restricted in vintage) -> matches Island + Sol Ring
-        ScryfallSearchCriteria orCriteria = new ScryfallSearchCriteria();
+        SearchCriteria orCriteria = new SearchCriteria();
         orCriteria.setLegalityTerms(List.of(
                 new SearchFilterTerm("legal:standard", false, false),
                 new SearchFilterTerm("restricted:vintage", false, true)
@@ -285,7 +285,7 @@ class CollectionDaoTest {
         assertEquals("Sol Ring", standardOrRestricted.get(1).getCardName());
 
         // OWNER_ONE: (IS legal in commander) AND (NOT legal in legacy) -> matches only Sol Ring (banned in legacy)
-        ScryfallSearchCriteria andNotCriteria = new ScryfallSearchCriteria();
+        SearchCriteria andNotCriteria = new SearchCriteria();
         andNotCriteria.setLegalityTerms(List.of(
                 new SearchFilterTerm("legal:commander", false, false),
                 new SearchFilterTerm("legal:legacy", true, false)

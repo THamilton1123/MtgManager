@@ -3,7 +3,7 @@ package com.magMan.controller;
 import com.magMan.entity.Card;
 import com.magMan.persistence.CollectionDao;
 import com.magMan.persistence.GenericDao;
-import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.SearchCriteria;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -42,7 +42,7 @@ public class SearchCard extends HttpServlet {
 
             String submitAction = req.getParameter("submit");
             if ("search".equals(submitAction)) {
-                ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+                SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
                 req.setAttribute(ATTR_CARDS, collectionDao.searchCollection(cardOwnerId, criteria));
             } else if ("update".equals(submitAction)) {
                 req.setAttribute(ATTR_CARDS, cardDao.getByPropertiesEqual(

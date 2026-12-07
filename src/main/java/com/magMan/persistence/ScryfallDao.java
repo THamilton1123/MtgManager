@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.SearchCriteria;
 import com.magMan.scryfall.ScryfallSet;
 import com.magMan.scryfall.SearchFilterTerm;
 import com.magMan.util.PropertiesLoader;
@@ -53,7 +53,7 @@ public class ScryfallDao implements PropertiesLoader {
      * @param criteria
      * @return
      */
-    public JsonNode searchScryfall(ScryfallSearchCriteria criteria) {
+    public JsonNode searchScryfall(SearchCriteria criteria) {
         String query = buildQueryString(criteria);
         if (query.isEmpty()) {
             return null;
@@ -82,7 +82,7 @@ public class ScryfallDao implements PropertiesLoader {
      * @param criteria
      * @return
      */
-    public String buildQueryString(ScryfallSearchCriteria criteria) {
+    public String buildQueryString(SearchCriteria criteria) {
         if (criteria == null) {
             return "";
         }
