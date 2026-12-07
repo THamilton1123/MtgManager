@@ -3,9 +3,7 @@ package com.magMan.entity;
 import jakarta.persistence.*;
 import org.hibernate.annotations.GenericGenerator;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * A class to represent a MTG card.
@@ -53,9 +51,19 @@ public class Card {
     private String scryfallUuid;
     @Column(name="scryfallOracleId")
     private String scryfallOracleId;
+
     @OneToMany(mappedBy="card", cascade = CascadeType.ALL, orphanRemoval=true, fetch=FetchType.EAGER)
     @com.fasterxml.jackson.annotation.JsonManagedReference
     private List<Ruling> rulings = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "card_legalities",
+            joinColumns = @JoinColumn(name = "card_id")
+    )
+    @MapKeyColumn(name = "format_name")
+    @Column(name = "legality_status")
+    private Map<String, String> legalities = new HashMap<>();
 
     /**
      * Instantiates a new Card.
@@ -420,6 +428,24 @@ public class Card {
      */
     public void setRulings(List<Ruling> rulings) {
         this.rulings = rulings;
+    }
+
+    /**
+     * Gets legalities.
+     *
+     * @return the legalities
+     */
+    public Map<String, String> getLegalities() {
+        return legalities;
+    }
+
+    /**
+     * Sets legalities.
+     *
+     * @param legalities the legalities
+     */
+    public void setLegalities(Map<String, String> legalities) {
+        this.legalities = legalities;
     }
 
     @Override
