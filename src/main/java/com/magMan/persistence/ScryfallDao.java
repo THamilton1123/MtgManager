@@ -121,17 +121,8 @@ public class ScryfallDao implements PropertiesLoader {
         appendPrefixedFilterTerms(terms, "t", criteria.getCardTypeTerms());
         appendPrefixedFilterTerms(terms, "t", criteria.getSubTypeTerms());
 
-        // 5. Format & Legality (e.g., legal:commander, banned:legacy, -legal:standard)
-        if (isPresent(criteria.getFormat())) {
-            String fmt = criteria.getFormat().trim().toLowerCase();
-            String leg = isPresent(criteria.getLegality()) ? criteria.getLegality().trim().toLowerCase() : "legal";
-
-            if ("not legal".equals(leg) || "not_legal".equals(leg)) {
-                terms.add("-legal:" + fmt);
-            } else {
-                terms.add(leg + ":" + fmt); // "legal", "banned", or "restricted"
-            }
-        }
+        // 5. Format & Legality (IS/NOT & AND/OR -> legal:, banned:, restricted:, -legal:)
+        appendLegalityFilterTerms(terms, criteria.getLegalityTerms());
 
         // 6. Mana Cost & Colors
         if (criteria.isNoManaCost()) {
@@ -487,6 +478,62 @@ public class ScryfallDao implements PropertiesLoader {
         if (isPresent(value)) {
             String op = isPresent(operator) ? operator.trim() : "=";
             terms.add(prefix + op + value.trim());
+        }
+    }
+
+    /**
+     * Converts paired legality:format SearchFilterTerms (e.g., "legal:commander", "not_legal:standard")
+     * into Scryfall legality syntax, supporting IS/NOT negation and AND/OR grouping.
+     *
+     * @param terms
+     * @param filterTerms
+     */
+    private void appendLegalityFilterTerms(List<String> terms, List<SearchFilterTerm> filterTerms) {
+        if (filterTerms == null || filterTerms.isEmpty()) {
+            return;
+        }
+
+        List<List<String>> andGroups = new ArrayList<>();
+        List<String> currentOrGroup = new ArrayList<>();
+
+        for (SearchFilterTerm term : filterTerms) {
+            if (term == null || !isPresent(term.getValue())) {
+                continue;
+            }
+
+            String[] parts = term.getValue().trim().toLowerCase().split(":", 2);
+            if (parts.length != 2 || !isPresent(parts[0]) || !isPresent(parts[1])) {
+                continue;
+            }
+
+            String status = parts[0].trim().replace(' ', '_');
+            String format = parts[1].trim();
+            boolean isNegated = term.isNegated();
+
+            if ("not_legal".equals(status)) {
+                status = "legal";
+                isNegated = !isNegated;
+            }
+
+            String token = (isNegated ? "-" : "") + status + ":" + format;
+
+            if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
+                andGroups.add(currentOrGroup);
+                currentOrGroup = new ArrayList<>();
+            }
+            currentOrGroup.add(token);
+        }
+
+        if (!currentOrGroup.isEmpty()) {
+            andGroups.add(currentOrGroup);
+        }
+
+        for (List<String> orGroup : andGroups) {
+            if (orGroup.size() == 1) {
+                terms.add(orGroup.get(0));
+            } else {
+                terms.add("(" + String.join(" OR ", orGroup) + ")");
+            }
         }
     }
 
