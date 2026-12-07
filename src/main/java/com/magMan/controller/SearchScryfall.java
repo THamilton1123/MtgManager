@@ -19,6 +19,7 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.annotation.*;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 /**
@@ -121,6 +122,9 @@ public class SearchScryfall extends HttpServlet {
                 card.setCardLanguage(printing.getLang() != null ? printing.getLang() : "en");
                 card.setIllustrationId(retrieveIllustrationId(printings, printing, dataArrayNode));
                 card.setScryfallOracleId(printing.getOracleId());
+                if (printing.getLegalities() != null) {
+                    card.setLegalities(new HashMap<>(printing.getLegalities()));
+                }
 
                 cardList.add(card);
             }
