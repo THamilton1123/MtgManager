@@ -48,8 +48,6 @@ public class SearchCard extends HttpServlet {
                 req.setAttribute(ATTR_CARDS, cardDao.getByPropertiesEqual(
                         Map.of("ownerId", cardOwnerId, "scryfallUuid", req.getParameter("searchTerm"))
                 ));
-            } else if ("viewAllCollection".equals(submitAction)) {
-                req.setAttribute(ATTR_CARDS, cardDao.getByPropertyEqual("ownerId", cardOwnerId));
             }
             req.setAttribute("searchLocation", "Your Collection");
 
