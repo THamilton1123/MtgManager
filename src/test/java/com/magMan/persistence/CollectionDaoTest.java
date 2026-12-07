@@ -245,6 +245,57 @@ class CollectionDaoTest {
         assertEquals(5, collectionDao.searchCollection(OWNER_ONE, uniquePrints).size());
     }
 
+    @Test
+    void searchCollectionSingleAndNegatedLegalitySuccess() {
+        // OWNER_ONE: only Sol Ring is restricted in vintage
+        ScryfallSearchCriteria restrictedVintage = new ScryfallSearchCriteria();
+        restrictedVintage.setLegalityTerms(List.of(
+                new SearchFilterTerm("restricted:vintage", false, false)
+        ));
+
+        List<Card> vintageRestricted = collectionDao.searchCollection(OWNER_ONE, restrictedVintage);
+        assertEquals(1, vintageRestricted.size());
+        assertEquals("Sol Ring", vintageRestricted.get(0).getCardName());
+
+        // OWNER_TWO: Tinker is banned in commander; NOT banned in commander returns Jace, Omniscience, Welding Jar
+        ScryfallSearchCriteria notBannedCommander = new ScryfallSearchCriteria();
+        notBannedCommander.setLegalityTerms(List.of(
+                new SearchFilterTerm("banned:commander", true, false)
+        ));
+
+        List<Card> commanderNotBanned = collectionDao.searchCollection(OWNER_TWO, notBannedCommander);
+        assertEquals(3, commanderNotBanned.size());
+        assertEquals("Jace, Wielder of Mysteries", commanderNotBanned.get(0).getCardName());
+        assertEquals("Omniscience", commanderNotBanned.get(1).getCardName());
+        assertEquals("Welding Jar", commanderNotBanned.get(2).getCardName());
+    }
+
+    @Test
+    void searchCollectionCompoundAndOrLegalityLogicSuccess() {
+        // OWNER_ONE: (IS legal in standard) OR (IS restricted in vintage) -> matches Island + Sol Ring
+        ScryfallSearchCriteria orCriteria = new ScryfallSearchCriteria();
+        orCriteria.setLegalityTerms(List.of(
+                new SearchFilterTerm("legal:standard", false, false),
+                new SearchFilterTerm("restricted:vintage", false, true)
+        ));
+
+        List<Card> standardOrRestricted = collectionDao.searchCollection(OWNER_ONE, orCriteria);
+        assertEquals(2, standardOrRestricted.size());
+        assertEquals("Island", standardOrRestricted.get(0).getCardName());
+        assertEquals("Sol Ring", standardOrRestricted.get(1).getCardName());
+
+        // OWNER_ONE: (IS legal in commander) AND (NOT legal in legacy) -> matches only Sol Ring (banned in legacy)
+        ScryfallSearchCriteria andNotCriteria = new ScryfallSearchCriteria();
+        andNotCriteria.setLegalityTerms(List.of(
+                new SearchFilterTerm("legal:commander", false, false),
+                new SearchFilterTerm("legal:legacy", true, false)
+        ));
+
+        List<Card> commanderButNotLegacy = collectionDao.searchCollection(OWNER_ONE, andNotCriteria);
+        assertEquals(1, commanderButNotLegacy.size());
+        assertEquals("Sol Ring", commanderButNotLegacy.get(0).getCardName());
+    }
+
     @AfterAll
     static void cleanUp() {
         Database.getInstance().runSQL("cleanDB.sql");
