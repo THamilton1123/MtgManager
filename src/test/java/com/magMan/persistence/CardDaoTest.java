@@ -7,6 +7,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -153,6 +154,72 @@ class CardDaoTest {
                 )
         );
         assertTrue(otherUserCards.isEmpty());
+    }
+
+    @Test
+    void insertAndRetrieveWithLegalitiesSuccess() {
+        Card cardToInsert = new Card("Lightning Bolt", 1, "Instant", 4);
+        cardToInsert.setScryfallUuid("bolt-test-uuid");
+        cardToInsert.setOwnerId("test-owner-1");
+        cardToInsert.setLegalities(Map.of(
+                "commander", "legal",
+                "modern", "legal",
+                "standard", "not_legal",
+                "vintage", "legal"
+        ));
+
+        int insertedId = cardDao.insert(cardToInsert);
+        assertNotEquals(0, insertedId);
+
+        Card retrievedCard = cardDao.getById(insertedId);
+        assertNotNull(retrievedCard);
+        assertEquals(4, retrievedCard.getLegalities().size());
+        assertEquals("legal", retrievedCard.getLegalities().get("commander"));
+        assertEquals("legal", retrievedCard.getLegalities().get("modern"));
+        assertEquals("not_legal", retrievedCard.getLegalities().get("standard"));
+        assertEquals("legal", retrievedCard.getLegalities().get("vintage"));
+    }
+
+    @Test
+    void updateLegalitiesSuccess() {
+        Card tinker = cardDao.getById(5);
+        assertEquals("banned", tinker.getLegalities().get("commander"));
+
+        tinker.getLegalities().put("commander", "legal");
+        tinker.getLegalities().remove("oldschool");
+        cardDao.update(tinker);
+
+        Card updatedTinker = cardDao.getById(5);
+        assertEquals("legal", updatedTinker.getLegalities().get("commander"));
+        assertFalse(updatedTinker.getLegalities().containsKey("oldschool"));
+    }
+
+    @Test
+    void insertWithRulingsCascadeSuccess() {
+        Card cardWithRuling = new Card("Blood Moon", 3, "Enchantment", 1);
+        cardWithRuling.setScryfallUuid("blood-moon-uuid");
+        cardWithRuling.setOwnerId("test-owner-1");
+
+        LocalDate expectedDate = LocalDate.of(2020, 8, 7);
+        Ruling ruling = new Ruling(
+                expectedDate,
+                "Nonbasic lands will lose any other land types and abilities they had.",
+                cardWithRuling
+        );
+        cardWithRuling.addRuling(ruling);
+
+        int insertedId = cardDao.insert(cardWithRuling);
+        Card retrievedCard = cardDao.getById(insertedId);
+
+        assertNotNull(retrievedCard);
+        assertEquals(1, retrievedCard.getRulings().size());
+        assertEquals(expectedDate, retrievedCard.getRulings().get(0).getRulingDate());
+        assertNotEquals(0, retrievedCard.getRulings().get(0).getId());
+    }
+
+    @Test
+    void getByIdNonExistentReturnsNull() {
+        assertNull(cardDao.getById(9999));
     }
 
     @AfterAll

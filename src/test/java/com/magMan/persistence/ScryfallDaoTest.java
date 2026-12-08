@@ -1,7 +1,7 @@
 package com.magMan.persistence;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.SearchCriteria;
 import com.magMan.scryfall.SearchFilterTerm;
 import org.junit.jupiter.api.Test;
 
@@ -20,12 +20,12 @@ class ScryfallDaoTest {
     @Test
     void buildQueryString_nullOrEmptyCriteriaReturnsEmptyString() {
         assertEquals("", dao.buildQueryString(null));
-        assertEquals("", dao.buildQueryString(new ScryfallSearchCriteria()));
+        assertEquals("", dao.buildQueryString(new SearchCriteria()));
     }
 
     @Test
     void buildQueryString_exactName() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setName("Propaganda");
         criteria.setExactName(true);
 
@@ -34,7 +34,7 @@ class ScryfallDaoTest {
 
     @Test
     void buildQueryString_partialNameAndEscapedQuotes() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setName("Urza");
         criteria.setExactName(false);
         criteria.setOracleText("Draw \"two\" cards");
@@ -44,7 +44,7 @@ class ScryfallDaoTest {
 
     @Test
     void buildQueryString_typesAndNumericOperators() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setSuperTypeTerms(List.of(new SearchFilterTerm("Legendary", false, false)));
         criteria.setCardTypeTerms(List.of(new SearchFilterTerm("Creature", false, false)));
         criteria.setSubTypeTerms(List.of(
@@ -66,7 +66,7 @@ class ScryfallDaoTest {
 
     @Test
     void buildQueryString_gathererTypeNegationOrGroupingAndMultiWord() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         // (t:human OR t:elf) AND -t:"time lord"
         criteria.setSubTypeTerms(List.of(
                 new SearchFilterTerm("Human", false, false),
@@ -85,7 +85,7 @@ class ScryfallDaoTest {
     @Test
     void buildQueryString_colorModesAndManaCost() {
         // Exact colors + mana cost
-        ScryfallSearchCriteria exactCriteria = new ScryfallSearchCriteria();
+        SearchCriteria exactCriteria = new SearchCriteria();
         exactCriteria.setColors(List.of("u", "r"));
         exactCriteria.setColorSearchType("Exactly");
         exactCriteria.setManaCost("{1}{U}{R}");
@@ -93,7 +93,7 @@ class ScryfallDaoTest {
         assertEquals("m:{1}{U}{R} c=UR not:digital", dao.buildQueryString(exactCriteria));
 
         // Exclude colors + no mana cost
-        ScryfallSearchCriteria excludeCriteria = new ScryfallSearchCriteria();
+        SearchCriteria excludeCriteria = new SearchCriteria();
         excludeCriteria.setColors(List.of("B", "G"));
         excludeCriteria.setColorSearchType("Exclude");
         excludeCriteria.setNoManaCost(true);
@@ -103,14 +103,14 @@ class ScryfallDaoTest {
 
     @Test
     void buildQueryString_colorIdentityModes() {
-        ScryfallSearchCriteria exactIdentity = new ScryfallSearchCriteria();
+        SearchCriteria exactIdentity = new SearchCriteria();
         exactIdentity.setName("Kenrith");
         exactIdentity.setColorIdentity(List.of("W", "U", "B", "R", "G"));
         exactIdentity.setColorIdentitySearchType("Exactly");
 
         assertEquals("Kenrith identity=WUBRG not:digital", dao.buildQueryString(exactIdentity));
 
-        ScryfallSearchCriteria withinIdentity = new ScryfallSearchCriteria();
+        SearchCriteria withinIdentity = new SearchCriteria();
         withinIdentity.setColorIdentity(List.of("W", "U"));
         withinIdentity.setColorIdentitySearchType("Within");
 
@@ -119,9 +119,10 @@ class ScryfallDaoTest {
 
     @Test
     void buildQueryString_formatLegalitySetRarityFlavorArtistLanguage() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
-        criteria.setFormat("Commander");
-        criteria.setLegality("Not Legal");
+        SearchCriteria criteria = new SearchCriteria();
+        criteria.setLegalityTerms(List.of(
+                new SearchFilterTerm("not_legal:commander", false, false)
+        ));
         criteria.setSetCodeTerms(List.of(
                 new SearchFilterTerm("lea", false, false),
                 new SearchFilterTerm("bro", false, true)
@@ -141,7 +142,7 @@ class ScryfallDaoTest {
 
     @Test
     void buildQueryString_negatedSetAndRarity() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setSetCodeTerms(List.of(
                 new SearchFilterTerm("sld", true, false)
         ));
@@ -154,13 +155,28 @@ class ScryfallDaoTest {
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 
+    @Test
+    void buildQueryString_compoundLegalityAndOrNotLogic() {
+        SearchCriteria criteria = new SearchCriteria();
+        // (legal:commander OR -banned:commander) AND restricted:vintage AND legal:standard
+        criteria.setLegalityTerms(List.of(
+                new SearchFilterTerm("legal:commander", false, false),
+                new SearchFilterTerm("banned:commander", true, true),
+                new SearchFilterTerm("restricted:vintage", false, false),
+                new SearchFilterTerm("not_legal:standard", true, false)
+        ));
+
+        String expected = "(legal:commander OR -banned:commander) restricted:vintage legal:standard not:digital";
+        assertEquals(expected, dao.buildQueryString(criteria));
+    }
+
     // =========================================================================
     // 2. LIVE API TESTS (Rate-limited automatically at >= 550ms per request)
     // =========================================================================
 
     @Test
     void searchScryfall_exactNameAllPrintingsReturnsMultiplePrintings() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setName("Propaganda");
         criteria.setExactName(true);
         criteria.setUniqueMode("prints");
@@ -175,7 +191,7 @@ class ScryfallDaoTest {
 
     @Test
     void searchScryfall_uniqueCardsCollapsesPrintingsToOne() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setName("Propaganda");
         criteria.setExactName(true);
         criteria.setUniqueMode("cards"); // unique=cards
@@ -188,7 +204,7 @@ class ScryfallDaoTest {
 
     @Test
     void searchScryfall_manaCostWithCurlyBracesDoesNotThrowUriException() {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setName("Propaganda");
         criteria.setManaCost("{2}{U}");
         criteria.setUniqueMode("cards");
@@ -203,7 +219,7 @@ class ScryfallDaoTest {
     @Test
     void getPrintingByUuid_returnsSingleCardArray() {
         // Grab a verified real UUID from a live Propaganda search
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+        SearchCriteria criteria = new SearchCriteria();
         criteria.setName("Propaganda");
         criteria.setExactName(true);
         criteria.setUniqueMode("cards");
@@ -223,7 +239,19 @@ class ScryfallDaoTest {
 
     @Test
     void searchScryfall_emptyCriteriaReturnsNullWithoutCallingApi() {
-        JsonNode results = dao.searchScryfall(new ScryfallSearchCriteria());
+        JsonNode results = dao.searchScryfall(new SearchCriteria());
         assertNull(results);
+    }
+
+    @Test
+    void getAllFormats_returnsDynamicallyFormattedLiveFormats() {
+        var formats = dao.getAllFormats();
+
+        assertNotNull(formats);
+        assertFalse(formats.isEmpty(), "Expected live formats map from Scryfall");
+        assertEquals("Commander", formats.get("commander"));
+        assertEquals("Pauper Commander", formats.get("paupercommander"));
+        assertEquals("Standard Brawl", formats.get("standardbrawl"));
+        assertEquals("PreDH", formats.get("predh"));
     }
 }

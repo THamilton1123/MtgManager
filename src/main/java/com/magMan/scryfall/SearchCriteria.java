@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * The type Scryfall search criteria.
  */
-public class ScryfallSearchCriteria {
+public class SearchCriteria {
     private String name;          // Card name
     private boolean exactName = false; // true -> !"name", false -> name
     private List<SearchFilterTerm> setCodeTerms = new ArrayList<>(); // Set abbreviations (s:lea)
@@ -19,8 +19,7 @@ public class ScryfallSearchCriteria {
     // Scryfall combines format and legality into a single keyword
     // (legal:commander, banned:modern, restricted:vintage).
     // If legality is "Not Legal", Scryfall uses -legal:format
-    private String legality;      // Legal, Not Legal, Banned, Restricted (paired with format)
-    private String format;        // Standard, Commander, Vintage, Legacy, etc. (paired with legality)
+    private List<SearchFilterTerm> legalityTerms = new ArrayList<>(); // Paired legality:format (e.g., legal:commander, not_legal:standard)
     // Because manaCost uses {2}{U}, JAX-RS WebTarget.queryParam() will throw an IllegalArgumentException
     // if { and } aren't escaped or if the URI template parser sees them. Replacing { with %7B and } with %7D
     // (or passing a pre-encoded URI) prevents that crash.
@@ -46,15 +45,15 @@ public class ScryfallSearchCriteria {
     private boolean includeVariations = false;
     private boolean includeMultilingual = false;
 
-    public ScryfallSearchCriteria() {}
+    public SearchCriteria() {}
 
     /**
      *
      * @param req
      * @return
      */
-    public static ScryfallSearchCriteria buildCriteriaFromRequest(HttpServletRequest req) {
-        ScryfallSearchCriteria criteria = new ScryfallSearchCriteria();
+    public static SearchCriteria buildCriteriaFromRequest(HttpServletRequest req) {
+        SearchCriteria criteria = new SearchCriteria();
 
         // Query filter: Card Name
         String searchName = req.getParameter("searchName");
@@ -77,6 +76,9 @@ public class ScryfallSearchCriteria {
         criteria.setSuperTypeTerms(parseFilterTerms(req, "superType", "superTypeNegated", "superTypeJoin"));
         criteria.setCardTypeTerms(parseFilterTerms(req, "cardType", "cardTypeNegated", "cardTypeJoin"));
         criteria.setSubTypeTerms(parseFilterTerms(req, "subType", "subTypeNegated", "subTypeJoin"));
+
+        // Query filters: Paired Legality + Format (IS/NOT & AND/OR terms, e.g. "legal:commander")
+        criteria.setLegalityTerms(parseFilterTerms(req, "legalityTerm", "legalityTermNegated", "legalityTermJoin"));
 
         // Query parameter: unique mode ("cards", "art", or "prints")
         String uniqueMode = req.getParameter("uniqueMode");
@@ -164,21 +166,9 @@ public class ScryfallSearchCriteria {
 
     public void setSubTypeTerms(List<SearchFilterTerm> subTypeTerms) { this.subTypeTerms = subTypeTerms; }
 
-    public String getLegality() {
-        return legality;
-    }
+    public List<SearchFilterTerm> getLegalityTerms() { return legalityTerms; }
 
-    public void setLegality(String legality) {
-        this.legality = legality;
-    }
-
-    public String getFormat() {
-        return format;
-    }
-
-    public void setFormat(String format) {
-        this.format = format;
-    }
+    public void setLegalityTerms(List<SearchFilterTerm> legalityTerms) { this.legalityTerms = legalityTerms; }
 
     public String getManaCost() {
         return manaCost;

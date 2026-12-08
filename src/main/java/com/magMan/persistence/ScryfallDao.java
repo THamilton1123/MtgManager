@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.SearchCriteria;
 import com.magMan.scryfall.ScryfallSet;
 import com.magMan.scryfall.SearchFilterTerm;
 import com.magMan.util.PropertiesLoader;
@@ -53,7 +53,7 @@ public class ScryfallDao implements PropertiesLoader {
      * @param criteria
      * @return
      */
-    public JsonNode searchScryfall(ScryfallSearchCriteria criteria) {
+    public JsonNode searchScryfall(SearchCriteria criteria) {
         String query = buildQueryString(criteria);
         if (query.isEmpty()) {
             return null;
@@ -82,7 +82,7 @@ public class ScryfallDao implements PropertiesLoader {
      * @param criteria
      * @return
      */
-    public String buildQueryString(ScryfallSearchCriteria criteria) {
+    public String buildQueryString(SearchCriteria criteria) {
         if (criteria == null) {
             return "";
         }
@@ -121,17 +121,8 @@ public class ScryfallDao implements PropertiesLoader {
         appendPrefixedFilterTerms(terms, "t", criteria.getCardTypeTerms());
         appendPrefixedFilterTerms(terms, "t", criteria.getSubTypeTerms());
 
-        // 5. Format & Legality (e.g., legal:commander, banned:legacy, -legal:standard)
-        if (isPresent(criteria.getFormat())) {
-            String fmt = criteria.getFormat().trim().toLowerCase();
-            String leg = isPresent(criteria.getLegality()) ? criteria.getLegality().trim().toLowerCase() : "legal";
-
-            if ("not legal".equals(leg) || "not_legal".equals(leg)) {
-                terms.add("-legal:" + fmt);
-            } else {
-                terms.add(leg + ":" + fmt); // "legal", "banned", or "restricted"
-            }
-        }
+        // 5. Format & Legality (IS/NOT & AND/OR -> legal:, banned:, restricted:, -legal:)
+        appendLegalityFilterTerms(terms, criteria.getLegalityTerms());
 
         // 6. Mana Cost & Colors
         if (criteria.isNoManaCost()) {
@@ -347,6 +338,79 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
+     * Dynamically fetches all supported MTG formats by inspecting the "legalities"
+     * object on a canonical card ("Lightning Bolt") from Scryfall's API.
+     *
+     * @return Map of raw Scryfall format key -> display label, sorted alphabetically by display label
+     */
+    public Map<String, String> getAllFormats() {
+        List<Map.Entry<String, String>> entries = new ArrayList<>();
+
+        Client client = ClientBuilder.newClient();
+        WebTarget target = client.target(SCRY_CARDS_URI + "named")
+                .queryParam("exact", "Lightning Bolt");
+        JsonNode dataNode = executeAndExtractDataNode(target);
+
+        if (dataNode != null && dataNode.isArray() && !dataNode.isEmpty()) {
+            JsonNode legalitiesNode = dataNode.get(0).get("legalities");
+            if (legalitiesNode != null && legalitiesNode.isObject()) {
+                Iterator<String> fieldNames = legalitiesNode.fieldNames();
+                while (fieldNames.hasNext()) {
+                    String rawFormat = fieldNames.next().trim().toLowerCase();
+                    if (isPresent(rawFormat)) {
+                        entries.add(Map.entry(rawFormat, formatDisplayLabel(rawFormat)));
+                    }
+                }
+            }
+        } else {
+            logger.warn("Could not fetch live formats from Scryfall /cards/named.");
+        }
+
+        entries.sort(Map.Entry.comparingByValue(String.CASE_INSENSITIVE_ORDER));
+
+        Map<String, String> sortedFormats = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : entries) {
+            sortedFormats.put(entry.getKey(), entry.getValue());
+        }
+        return sortedFormats;
+    }
+
+    /**
+     * Algorithmically converts raw Scryfall format keys (e.g., "paupercommander",
+     * "standardbrawl", "predh", "tlr") into readable display labels.
+     *
+     * @param rawFormatKey
+     * @return
+     */
+    private String formatDisplayLabel(String rawFormatKey) {
+        String spaced = rawFormatKey
+                .replace('_', ' ')
+                .replace('-', ' ')
+                .replaceAll("(?<=[a-z])(brawl|commander|school)$", " $1");
+
+        String[] parts = spaced.trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (String part : parts) {
+            if (!part.isEmpty()) {
+                if (sb.length() > 0) {
+                    sb.append(' ');
+                }
+                if (!part.matches(".*[aeiouy].*")) {
+                    sb.append(part.toUpperCase());
+                } else if (part.endsWith("dh") && part.length() > 2) {
+                    sb.append(Character.toUpperCase(part.charAt(0)))
+                            .append(part.substring(1, part.length() - 2).toLowerCase())
+                            .append("DH");
+                } else {
+                    sb.append(Character.toUpperCase(part.charAt(0)))
+                            .append(part.substring(1).toLowerCase());
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
      *
      * @param uuid
      * @return
@@ -414,6 +478,62 @@ public class ScryfallDao implements PropertiesLoader {
         if (isPresent(value)) {
             String op = isPresent(operator) ? operator.trim() : "=";
             terms.add(prefix + op + value.trim());
+        }
+    }
+
+    /**
+     * Converts paired legality:format SearchFilterTerms (e.g., "legal:commander", "not_legal:standard")
+     * into Scryfall legality syntax, supporting IS/NOT negation and AND/OR grouping.
+     *
+     * @param terms
+     * @param filterTerms
+     */
+    private void appendLegalityFilterTerms(List<String> terms, List<SearchFilterTerm> filterTerms) {
+        if (filterTerms == null || filterTerms.isEmpty()) {
+            return;
+        }
+
+        List<List<String>> andGroups = new ArrayList<>();
+        List<String> currentOrGroup = new ArrayList<>();
+
+        for (SearchFilterTerm term : filterTerms) {
+            if (term == null || !isPresent(term.getValue())) {
+                continue;
+            }
+
+            String[] parts = term.getValue().trim().toLowerCase().split(":", 2);
+            if (parts.length != 2 || !isPresent(parts[0]) || !isPresent(parts[1])) {
+                continue;
+            }
+
+            String status = parts[0].trim().replace(' ', '_');
+            String format = parts[1].trim();
+            boolean isNegated = term.isNegated();
+
+            if ("not_legal".equals(status)) {
+                status = "legal";
+                isNegated = !isNegated;
+            }
+
+            String token = (isNegated ? "-" : "") + status + ":" + format;
+
+            if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
+                andGroups.add(currentOrGroup);
+                currentOrGroup = new ArrayList<>();
+            }
+            currentOrGroup.add(token);
+        }
+
+        if (!currentOrGroup.isEmpty()) {
+            andGroups.add(currentOrGroup);
+        }
+
+        for (List<String> orGroup : andGroups) {
+            if (orGroup.size() == 1) {
+                terms.add(orGroup.get(0));
+            } else {
+                terms.add("(" + String.join(" OR ", orGroup) + ")");
+            }
         }
     }
 

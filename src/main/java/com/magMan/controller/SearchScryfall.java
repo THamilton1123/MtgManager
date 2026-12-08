@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.magMan.entity.Card;
 import com.magMan.persistence.ScryfallDao;
 import com.magMan.scryfall.Printing;
-import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.SearchCriteria;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -19,6 +19,7 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.annotation.*;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 /**
@@ -49,7 +50,7 @@ public class SearchScryfall extends HttpServlet {
         JsonNode dataArrayNode = null;
 
         if ("search".equals(submitAction)) {
-            ScryfallSearchCriteria criteria = ScryfallSearchCriteria.buildCriteriaFromRequest(req);
+            SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
             if (scryfallDao.buildQueryString(criteria).isEmpty()) {
                 resp.sendRedirect("index.jsp");
                 return;
@@ -121,6 +122,9 @@ public class SearchScryfall extends HttpServlet {
                 card.setCardLanguage(printing.getLang() != null ? printing.getLang() : "en");
                 card.setIllustrationId(retrieveIllustrationId(printings, printing, dataArrayNode));
                 card.setScryfallOracleId(printing.getOracleId());
+                if (printing.getLegalities() != null) {
+                    card.setLegalities(new HashMap<>(printing.getLegalities()));
+                }
 
                 cardList.add(card);
             }

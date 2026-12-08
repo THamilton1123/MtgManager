@@ -70,6 +70,7 @@ public class UpdateCollection extends HttpServlet {
             cardDao.update(existingCard);
         } else {
             Card newCard = new Card(cardName, cardCmc, cardType, quantity);
+
             newCard.setScryfallUuid(scryfallUuid);
             newCard.setOwnerId(cardOwnerId);
             newCard.setImageUrl(req.getParameter("imageUrl"));
@@ -79,10 +80,22 @@ public class UpdateCollection extends HttpServlet {
             newCard.setCardLayout(req.getParameter("cardLayout"));
             newCard.setCardIsVariation(Boolean.parseBoolean(req.getParameter("cardIsVariation")));
             newCard.setCardOracleRulesText(req.getParameter("cardOracleRulesText"));
-            String lang = req.getParameter("cardLanguage");
-            newCard.setCardLanguage(lang != null && !lang.isEmpty() ? lang : "en");
             newCard.setIllustrationId(req.getParameter("illustrationId"));
             newCard.setScryfallOracleId(req.getParameter("scryfallOracleId"));
+
+            String lang = req.getParameter("cardLanguage");
+            newCard.setCardLanguage(lang != null && !lang.isEmpty() ? lang : "en");
+
+            String rawLegalities = req.getParameter("cardLegalities");
+            if (rawLegalities != null && !rawLegalities.trim().isEmpty()) {
+                for (String pair : rawLegalities.split(",")) {
+                    String[] kv = pair.split(":", 2);
+                    if (kv.length == 2 && !kv[0].trim().isEmpty() && !kv[1].trim().isEmpty()) {
+                        newCard.getLegalities().put(kv[0].trim().toLowerCase(), kv[1].trim().toLowerCase());
+                    }
+                }
+            }
+
             cardDao.insert(newCard);
         }
     }

@@ -1,12 +1,9 @@
 package com.magMan.persistence;
 
 import com.magMan.entity.Card;
-import com.magMan.scryfall.ScryfallSearchCriteria;
+import com.magMan.scryfall.SearchCriteria;
 import com.magMan.scryfall.SearchFilterTerm;
-import jakarta.persistence.criteria.CriteriaBuilder;
-import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Predicate;
-import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.*;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.hibernate.Session;
@@ -27,30 +24,33 @@ public class CollectionDao {
     private static final String FIELD_CARD_NAME = "cardName";
     private static final Set<String> EXTRA_SET_TYPES = Set.of("token", "memorabilia", "minigame");
     private static final Set<String> EXTRA_LAYOUTS = Set.of("token", "double_faced_token", "emblem", "art_series");
+    private static final Set<String> SORTABLE_COLUMNS = Set.of(
+            "id", "scryfallUuid", "cardName", "cardCmc", "cardType", "cardQuantity"
+    );
 
     private final Logger logger = LogManager.getLogger(this.getClass());
 
     /**
-     * Searches a user's collection in MySQL using the same ScryfallSearchCriteria model
+     * Searches a user's collection in MySQL using the same SearchCriteria model
      * populated from index.jsp.
      *
      * @param ownerId  the unique Cognito/owner ID of the logged-in user
      * @param criteria the parsed search criteria from the HTTP request
      * @return matching cards in the user's collection, ordered by card name
      */
-    public List<Card> searchCollection(String ownerId, ScryfallSearchCriteria criteria) {
+    public List<Card> searchCollection(String ownerId, SearchCriteria criteria) {
         if (!isPresent(ownerId)) {
             return new ArrayList<>();
         }
 
-        ScryfallSearchCriteria activeCriteria = (criteria != null) ? criteria : new ScryfallSearchCriteria();
+        SearchCriteria activeCriteria = (criteria != null) ? criteria : new SearchCriteria();
 
         try (Session session = SessionFactoryProvider.getSessionFactory().openSession()) {
             CriteriaBuilder builder = session.getCriteriaBuilder();
             CriteriaQuery<Card> query = builder.createQuery(Card.class);
             Root<Card> root = query.from(Card.class);
 
-            List<Predicate> predicates = buildPredicates(builder, root, ownerId.trim(), activeCriteria);
+            List<Predicate> predicates = buildPredicates(builder, query, root, ownerId.trim(), activeCriteria);
 
             query.select(root)
                     .where(builder.and(predicates.toArray(new Predicate[0])))
@@ -63,8 +63,216 @@ public class CollectionDao {
         }
     }
 
-    private List<Predicate> buildPredicates(CriteriaBuilder builder, Root<Card> root,
-                                            String ownerId, ScryfallSearchCriteria criteria) {
+    /**
+     * Searches a user's collection with server-side pagination, sorting, and unique deduplication.
+     *
+     * @param ownerId   the unique Cognito/owner ID of the logged-in user
+     * @param criteria  the parsed search criteria from the HTTP request
+     * @param offset    0-based starting row index (SQL OFFSET)
+     * @param limit     maximum number of records to return (SQL LIMIT); <= 0 defaults to 25
+     * @param sortField entity property name to sort by (defaults to "cardName")
+     * @param sortDir   sort direction ("asc" or "desc", defaults to "asc")
+     * @return a PaginatedCollectionResult containing the requested page and total match count
+     */
+    public PaginatedCollectionResult searchCollectionPaginated(String ownerId,
+                                                               SearchCriteria criteria,
+                                                               int offset,
+                                                               int limit,
+                                                               String sortField,
+                                                               String sortDir) {
+        if (!isPresent(ownerId)) {
+            return new PaginatedCollectionResult(new ArrayList<>(), 0L);
+        }
+
+        SearchCriteria activeCriteria = (criteria != null) ? criteria : new SearchCriteria();
+        int safeOffset = Math.max(0, offset);
+        int safeLimit = (limit > 0) ? limit : 25;
+        String safeSortField = (isPresent(sortField) && SORTABLE_COLUMNS.contains(sortField.trim()))
+                ? sortField.trim()
+                : FIELD_CARD_NAME;
+        boolean descending = "desc".equalsIgnoreCase(sortDir);
+        String mode = isPresent(activeCriteria.getUniqueMode())
+                ? activeCriteria.getUniqueMode().trim().toLowerCase()
+                : "cards";
+
+        try (Session session = SessionFactoryProvider.getSessionFactory().openSession()) {
+            CriteriaBuilder builder = session.getCriteriaBuilder();
+
+            if ("prints".equals(mode)) {
+                return executePrintsPaginatedQuery(session, builder, ownerId.trim(),
+                        activeCriteria, safeOffset, safeLimit, safeSortField, descending);
+            }
+            return executeGroupedPaginatedQuery(session, builder, ownerId.trim(),
+                    activeCriteria, mode, safeOffset, safeLimit, safeSortField, descending);
+        }
+    }
+
+    /**
+     * Executes a two-step SQL count and paginated entity query for "prints" unique mode,
+     * where every matching row in the cards table represents a distinct printing.
+     *
+     * @param session    the active Hibernate Session
+     * @param builder    the JPA CriteriaBuilder
+     * @param ownerId    the trimmed owner ID of the logged-in user
+     * @param criteria   the active SearchCriteria filters
+     * @param offset     0-based starting row index (SQL OFFSET)
+     * @param limit      maximum number of rows to fetch (SQL LIMIT)
+     * @param sortField  validated Card entity property name to order by
+     * @param descending true to sort descending, false for ascending
+     * @return a PaginatedCollectionResult containing the requested page of printings and total count
+     */
+    private PaginatedCollectionResult executePrintsPaginatedQuery(Session session,
+                                                                  CriteriaBuilder builder,
+                                                                  String ownerId,
+                                                                  SearchCriteria criteria,
+                                                                  int offset,
+                                                                  int limit,
+                                                                  String sortField,
+                                                                  boolean descending) {
+        // 1. Total count query
+        CriteriaQuery<Long> countQuery = builder.createQuery(Long.class);
+        Root<Card> countRoot = countQuery.from(Card.class);
+        List<Predicate> countPredicates = buildPredicates(builder, countQuery, countRoot, ownerId, criteria);
+        countQuery.select(builder.count(countRoot))
+                .where(builder.and(countPredicates.toArray(new Predicate[0])));
+        long totalCount = session.createQuery(countQuery).getSingleResult();
+
+        if (totalCount == 0 || offset >= totalCount) {
+            return new PaginatedCollectionResult(new ArrayList<>(), totalCount);
+        }
+
+        // 2. Paginated data query
+        CriteriaQuery<Card> dataQuery = builder.createQuery(Card.class);
+        Root<Card> dataRoot = dataQuery.from(Card.class);
+        List<Predicate> dataPredicates = buildPredicates(builder, dataQuery, dataRoot, ownerId, criteria);
+
+        Order primaryOrder = descending
+                ? builder.desc(dataRoot.get(sortField))
+                : builder.asc(dataRoot.get(sortField));
+
+        dataQuery.select(dataRoot)
+                .where(builder.and(dataPredicates.toArray(new Predicate[0])))
+                .orderBy(primaryOrder, builder.asc(dataRoot.get("id")));
+
+        List<Card> pageCards = session.createQuery(dataQuery)
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultList();
+
+        return new PaginatedCollectionResult(pageCards, totalCount);
+    }
+
+    /**
+     * Executes a grouped SQL count, representative-ID slice query, and entity hydration query
+     * for "cards" or "art" unique modes so deduplication happens in SQL prior to pagination.
+     *
+     * @param session    the active Hibernate Session
+     * @param builder    the JPA CriteriaBuilder
+     * @param ownerId    the trimmed owner ID of the logged-in user
+     * @param criteria   the active SearchCriteria filters
+     * @param mode       normalized unique mode ("cards" or "art")
+     * @param offset     0-based starting group index (SQL OFFSET)
+     * @param limit      maximum number of deduplicated groups to fetch (SQL LIMIT)
+     * @param sortField  validated Card entity property name to order by
+     * @param descending true to sort descending, false for ascending
+     * @return a PaginatedCollectionResult containing the ordered page of deduplicated cards and total count
+     */
+    private PaginatedCollectionResult executeGroupedPaginatedQuery(Session session,
+                                                                   CriteriaBuilder builder,
+                                                                   String ownerId,
+                                                                   SearchCriteria criteria,
+                                                                   String mode,
+                                                                   int offset,
+                                                                   int limit,
+                                                                   String sortField,
+                                                                   boolean descending) {
+        // 1. Total distinct group count query
+        CriteriaQuery<Long> countQuery = builder.createQuery(Long.class);
+        Root<Card> countRoot = countQuery.from(Card.class);
+        List<Predicate> countPredicates = buildPredicates(builder, countQuery, countRoot, ownerId, criteria);
+        Expression<String> countGroupKey = buildUniqueGroupExpression(builder, countRoot, mode);
+
+        countQuery.select(builder.countDistinct(countGroupKey))
+                .where(builder.and(countPredicates.toArray(new Predicate[0])));
+        long totalCount = session.createQuery(countQuery).getSingleResult();
+
+        if (totalCount == 0 || offset >= totalCount) {
+            return new PaginatedCollectionResult(new ArrayList<>(), totalCount);
+        }
+
+        // 2. Fetch representative MIN(id) for the active page slice
+        CriteriaQuery<Integer> idQuery = builder.createQuery(Integer.class);
+        Root<Card> idRoot = idQuery.from(Card.class);
+        List<Predicate> idPredicates = buildPredicates(builder, idQuery, idRoot, ownerId, criteria);
+        Expression<String> idGroupKey = buildUniqueGroupExpression(builder, idRoot, mode);
+
+        Expression<?> sortAggregate = descending
+                ? builder.max(idRoot.get(sortField))
+                : builder.min(idRoot.get(sortField));
+        Order groupOrder = descending
+                ? builder.desc(sortAggregate)
+                : builder.asc(sortAggregate);
+
+        idQuery.select(builder.min(idRoot.get("id")))
+                .where(builder.and(idPredicates.toArray(new Predicate[0])))
+                .groupBy(idGroupKey)
+                .orderBy(groupOrder, builder.asc(builder.min(idRoot.get("id"))));
+
+        List<Integer> pageIds = session.createQuery(idQuery)
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultList();
+
+        if (pageIds.isEmpty()) {
+            return new PaginatedCollectionResult(new ArrayList<>(), totalCount);
+        }
+
+        // 3. Hydrate full Card entities (preserving SQL sort order)
+        CriteriaQuery<Card> cardQuery = builder.createQuery(Card.class);
+        Root<Card> cardRoot = cardQuery.from(Card.class);
+        cardQuery.select(cardRoot).where(cardRoot.get("id").in(pageIds));
+
+        Map<Integer, Card> cardsById = new LinkedHashMap<>();
+        for (Card c : session.createQuery(cardQuery).getResultList()) {
+            cardsById.put(c.getId(), c);
+        }
+
+        List<Card> orderedCards = new ArrayList<>();
+        for (Integer id : pageIds) {
+            Card match = cardsById.get(id);
+            if (match != null) {
+                orderedCards.add(match);
+            }
+        }
+
+        return new PaginatedCollectionResult(orderedCards, totalCount);
+    }
+
+    /**
+     * Builds the SQL GROUP BY / COUNT(DISTINCT) grouping expression corresponding to
+     * the requested unique deduplication mode ("art" by illustration ID, "cards" by Oracle ID).
+     *
+     * @param builder the JPA CriteriaBuilder
+     * @param root    the root Card entity in the query
+     * @param mode    normalized unique mode ("cards" or "art")
+     * @return a String Criteria Expression representing the deduplication key
+     */
+    private Expression<String> buildUniqueGroupExpression(CriteriaBuilder builder, Root<Card> root, String mode) {
+        if ("art".equals(mode)) {
+            Expression<String> nonEmptyIllus = builder.nullif(root.get("illustrationId"), "");
+            Expression<String> nonEmptyUuid = builder.nullif(root.get("scryfallUuid"), "");
+            return builder.coalesce(
+                    nonEmptyIllus,
+                    builder.coalesce(nonEmptyUuid, root.get("id").as(String.class))
+            );
+        }
+
+        Expression<String> nonEmptyOracle = builder.nullif(root.get("scryfallOracleId"), "");
+        return builder.coalesce(nonEmptyOracle, builder.lower(root.get(FIELD_CARD_NAME)));
+    }
+
+    private List<Predicate> buildPredicates(CriteriaBuilder builder, CriteriaQuery<?> query, Root<Card> root,
+                                            String ownerId, SearchCriteria criteria) {
         List<Predicate> predicates = new ArrayList<>();
         predicates.add(builder.equal(root.get("ownerId"), ownerId));
 
@@ -76,12 +284,13 @@ public class CollectionDao {
         addFilterTermPredicates(builder, root, predicates, "cardType", criteria.getCardTypeTerms(), true);
         addFilterTermPredicates(builder, root, predicates, "cardType", criteria.getSubTypeTerms(), true);
         addIncludeTogglePredicates(builder, root, predicates, criteria);
+        addLegalityTermPredicates(builder, query, root, predicates, criteria.getLegalityTerms());
 
         return predicates;
     }
 
     private void addNamePredicate(CriteriaBuilder builder, Root<Card> root,
-                                  List<Predicate> predicates, ScryfallSearchCriteria criteria) {
+                                  List<Predicate> predicates, SearchCriteria criteria) {
         if (!isPresent(criteria.getName())) {
             return;
         }
@@ -148,8 +357,78 @@ public class CollectionDao {
         }
     }
 
+    /**
+     * Appends JPA Criteria predicates for paired legality and format filter terms
+     * (e.g., "legal:commander", "not_legal:standard"), supporting IS/NOT negation
+     * and AND/OR grouping via correlated subqueries against the card_legalities collection.
+     *
+     * @param builder       the JPA CriteriaBuilder used to construct predicates
+     * @param query         the parent CriteriaQuery used to create correlated subqueries
+     * @param root          the root Card entity in the outer query
+     * @param predicates    the mutable list of top-level WHERE predicates to append to
+     * @param legalityTerms the parsed list of paired legality:format SearchFilterTerm objects
+     */
+    private void addLegalityTermPredicates(CriteriaBuilder builder, CriteriaQuery<?> query,
+                                           Root<Card> root, List<Predicate> predicates,
+                                           List<SearchFilterTerm> legalityTerms) {
+        if (legalityTerms == null || legalityTerms.isEmpty()) {
+            return;
+        }
+
+        List<List<Predicate>> andGroups = new ArrayList<>();
+        List<Predicate> currentOrGroup = new ArrayList<>();
+
+        for (SearchFilterTerm term : legalityTerms) {
+            if (term == null || !isPresent(term.getValue())) {
+                continue;
+            }
+
+            String[] parts = term.getValue().trim().toLowerCase().split(":", 2);
+            if (parts.length != 2 || !isPresent(parts[0]) || !isPresent(parts[1])) {
+                continue;
+            }
+
+            String targetStatus = parts[0].trim().replace(' ', '_');
+            String targetFormat = parts[1].trim();
+
+            Subquery<Integer> subquery = query.subquery(Integer.class);
+            Root<Card> subRoot = subquery.from(Card.class);
+            MapJoin<Card, String, String> legalitiesJoin = subRoot.joinMap("legalities");
+
+            subquery.select(builder.literal(1))
+                    .where(
+                            builder.equal(subRoot.get("id"), root.get("id")),
+                            builder.equal(builder.lower(legalitiesJoin.key()), targetFormat),
+                            builder.equal(builder.lower(legalitiesJoin.value()), targetStatus)
+                    );
+
+            Predicate existsPredicate = builder.exists(subquery);
+            Predicate finalPredicate = term.isNegated()
+                    ? builder.not(existsPredicate)
+                    : existsPredicate;
+
+            if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
+                andGroups.add(currentOrGroup);
+                currentOrGroup = new ArrayList<>();
+            }
+            currentOrGroup.add(finalPredicate);
+        }
+
+        if (!currentOrGroup.isEmpty()) {
+            andGroups.add(currentOrGroup);
+        }
+
+        for (List<Predicate> orGroup : andGroups) {
+            if (orGroup.size() == 1) {
+                predicates.add(orGroup.get(0));
+            } else {
+                predicates.add(builder.or(orGroup.toArray(new Predicate[0])));
+            }
+        }
+    }
+
     private void addIncludeTogglePredicates(CriteriaBuilder builder, Root<Card> root,
-                                            List<Predicate> predicates, ScryfallSearchCriteria criteria) {
+                                            List<Predicate> predicates, SearchCriteria criteria) {
         if (!criteria.isIncludeExtras()) {
             predicates.add(builder.or(
                     builder.isNull(root.get("cardSetType")),

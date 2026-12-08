@@ -1,6 +1,7 @@
 package com.magMan.scryfall;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -65,7 +66,7 @@ public class Printing {
 	private RelatedUris relatedUris;
 
 	@JsonProperty("legalities")
-	private Legalities legalities;
+	private Map<String, String> legalities;
 
 	@JsonProperty("border_color")
 	private String borderColor;
@@ -336,11 +337,11 @@ public class Printing {
 		return relatedUris;
 	}
 
-	public void setLegalities(Legalities legalities){
+	public void setLegalities(Map<String, String> legalities){
 		this.legalities = legalities;
 	}
 
-	public Legalities getLegalities(){
+	public Map<String, String> getLegalities(){
 		return legalities;
 	}
 
