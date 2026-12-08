@@ -305,6 +305,12 @@ table.fixedHeader-locked > thead > tr > th {
     box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.85);
 }
 
+.mtg-sticky-bottom-bar.mtg-pagination-bar {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
 .mtg-bar-section {
     display: flex;
     flex-direction: row;
