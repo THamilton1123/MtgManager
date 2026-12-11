@@ -13,8 +13,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class ScryfallSearchCriteriaTest {
 
     /**
-     * Lightweight dynamic proxy for HttpServletRequest backed by a parameter map,
-     * requiring zero external mocking dependencies.
+     * Creates a lightweight dynamic {@link Proxy} implementation of {@link HttpServletRequest}
+     * backed by the provided parameter map, stubbing {@code getParameter} and
+     * {@code getParameterValues} for unit testing servlet parameter extraction.
+     *
+     * @param paramMap a map of HTTP request parameter names to their corresponding value arrays
+     * @return a mock {@link HttpServletRequest} proxy instance returning values from {@code paramMap}
      */
     private HttpServletRequest createMockRequest(Map<String, String[]> paramMap) {
         return (HttpServletRequest) Proxy.newProxyInstance(
@@ -34,6 +38,12 @@ class ScryfallSearchCriteriaTest {
         );
     }
 
+    /**
+     * Verifies that {@link SearchCriteria#buildCriteriaFromRequest} initializes default
+     * field values—such as {@code null} text filters, empty filter term lists,
+     * {@code "cards"} unique mode, and {@code false} inclusion flags—when given an
+     * HTTP request with no parameters.
+     */
     @Test
     void buildCriteriaFromRequest_emptyRequestDefaults() {
         HttpServletRequest req = createMockRequest(Map.of());
@@ -54,6 +64,12 @@ class ScryfallSearchCriteriaTest {
         assertTrue(criteria.getLegalityTerms().isEmpty());
     }
 
+    /**
+     * Verifies that {@link SearchCriteria#buildCriteriaFromRequest} accurately parses
+     * parallel HTTP request parameter arrays for set codes ({@code setCode}, {@code setCodeNegated},
+     * {@code setCodeJoin}) and rarities ({@code rarity}, {@code rarityNegated}, {@code rarityJoin})
+     * into ordered lists of {@link SearchFilterTerm} objects.
+     */
     @Test
     void buildCriteriaFromRequest_parsesSetAndRarityFilterTerms() {
         Map<String, String[]> params = new HashMap<>();
@@ -83,6 +99,12 @@ class ScryfallSearchCriteriaTest {
         assertTrue(rarities.get(1).isJoinWithOr());
     }
 
+    /**
+     * Verifies that {@link SearchCriteria#buildCriteriaFromRequest} accurately parses
+     * parallel HTTP request parameter arrays for supertypes, card types, and subtypes
+     *—including values, negation flags, and {@code AND}/{@code OR} join operators—into
+     * ordered lists of {@link SearchFilterTerm} objects.
+     */
     @Test
     void buildCriteriaFromRequest_parsesTypeFilterTermsWithNegationAndJoin() {
         Map<String, String[]> params = new HashMap<>();
@@ -130,6 +152,11 @@ class ScryfallSearchCriteriaTest {
         assertFalse(subTypes.get(2).isJoinWithOr());
     }
 
+    /**
+     * Verifies that {@link SearchCriteria#buildCriteriaFromRequest} defaults missing
+     * negation and join parameter arrays ({@code subTypeNegated} and {@code subTypeJoin})
+     * to {@code false} without throwing an exception when parsing multi-value filter terms.
+     */
     @Test
     void buildCriteriaFromRequest_handlesMissingNegationOrJoinArraysGracefully() {
         Map<String, String[]> params = new HashMap<>();
@@ -147,6 +174,12 @@ class ScryfallSearchCriteriaTest {
         assertFalse(subTypes.get(1).isJoinWithOr());
     }
 
+    /**
+     * Verifies that {@link SearchCriteria#buildCriteriaFromRequest} accurately parses
+     * parallel HTTP request parameter arrays for format legalities ({@code legalityTerm},
+     * {@code legalityTermNegated}, and {@code legalityTermJoin}) into an ordered list of
+     * {@link SearchFilterTerm} objects with their expected values, negation flags, and join operators.
+     */
     @Test
     void buildCriteriaFromRequest_parsesLegalityTermsWithNegationAndJoin() {
         Map<String, String[]> params = new HashMap<>();
