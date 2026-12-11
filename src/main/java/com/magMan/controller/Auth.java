@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
 @WebServlet(
         urlPatterns = {"/auth"}
 )
-// TO DO if something goes wrong it this process, route to an error page. Currently, errors are only caught and logged.
+
 /**
  * Inspired by: https://stackoverflow.com/questions/52144721/how-to-get-access-token-using-client-credentials-using-java-code
  */
@@ -71,14 +71,6 @@ public class Auth extends HttpServlet implements PropertiesLoader {
         this.region = (String) context.getAttribute("cognito.region");
         this.poolId = (String) context.getAttribute("cognito.poolId");
 
-        // Someday, maybe I'll be able to make this webapp httpS capable.
-        // On that day, I can use that url as the COGNITO_REDIRECT_URL.
-        // This way, I won't need my own local tomcat server running in order to
-        // use this webapp, I'll be able to just navigate to the webapp on any
-        // device, at any time, and it'll work.  At least, that's my understanding
-        // right now (11/1/26).  So, I'm keeping the 'if' check below, even though
-        // there currently is no COGNITO_REDIRECT_URL property in my
-        // ElasticBeanstalk environment.
         String redirectUrl = System.getenv("COGNITO_REDIRECT_URL");
         if (redirectUrl == null || redirectUrl.trim().isEmpty()) {
             redirectUrl = (String) context.getAttribute("cognito.redirectURL");
@@ -102,7 +94,6 @@ public class Auth extends HttpServlet implements PropertiesLoader {
         String cardOwnerId = null;
 
         if (authCode == null) {
-            //TO DO forward to an error page or back to the login
             logger.error("Missing authCode in Cognito callback");
             resp.sendRedirect(loginUrl);
             return;
@@ -121,12 +112,10 @@ public class Auth extends HttpServlet implements PropertiesLoader {
                 }
             } catch (IOException e) {
                 logger.error("Error getting or validating the token: " + e.getMessage(), e);
-                //TO DO forward to an error page
                 resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Call to Cognito failed, or the token payload was corrupted");
                 return;
             } catch (InterruptedException e) {
                 logger.error("Error getting token from Cognito oauth url " + e.getMessage(), e);
-                //TO DO forward to an error page
                 resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The runtime thread handling the HTTP client request was cut short.");
                 return;
             }
@@ -149,14 +138,12 @@ public class Auth extends HttpServlet implements PropertiesLoader {
 
         response = client.send(authRequest, HttpResponse.BodyHandlers.ofString());
 
-        // Uncomment the below loggers for debugging only.
-        // They log very sensitive information.
-        //logger.debug("Response headers: " + response.headers().toString());
-        //logger.debug("Response body: " + response.body().toString());
+        logger.debug("Response headers: " + response.headers().toString());
+        logger.debug("Response body: " + response.body().toString());
 
         ObjectMapper mapper = new ObjectMapper();
         TokenResponse tokenResponse = mapper.readValue(response.body().toString(), TokenResponse.class);
-        //logger.debug("Id token: " + tokenResponse.getIdToken());
+        logger.debug("Id token: " + tokenResponse.getIdToken());
 
         return tokenResponse;
 
@@ -173,11 +160,9 @@ public class Auth extends HttpServlet implements PropertiesLoader {
         ObjectMapper mapper = new ObjectMapper();
         CognitoTokenHeader tokenHeader = mapper.readValue(CognitoJWTParser.getHeader(tokenResponse.getIdToken()).toString(), CognitoTokenHeader.class);
 
-        // Header should have kid and alg- https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-id-token.html
         String keyId = tokenHeader.getKid();
         String alg = tokenHeader.getAlg();
 
-        // to do pick proper key from the two - it just so happens that the first one works for my case
         KeysItem properKey = null;
 
         for (KeysItem key : jwks.getKeys()) {
@@ -192,12 +177,9 @@ public class Auth extends HttpServlet implements PropertiesLoader {
             return null;
         }
 
-        // Use Key's N and E
         BigInteger modulus = new BigInteger(1, org.apache.commons.codec.binary.Base64.decodeBase64(properKey.getN()));
         BigInteger exponent = new BigInteger(1, org.apache.commons.codec.binary.Base64.decodeBase64(properKey.getE()));
 
-        // TO DO the following is "happy path", what if the exceptions are caught?
-        // Create a public key
         PublicKey publicKey = null;
         try {
             publicKey = KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(modulus, exponent));
@@ -211,28 +193,20 @@ public class Auth extends HttpServlet implements PropertiesLoader {
             return null;
         }
 
-        // get an algorithm instance
         Algorithm algorithm = Algorithm.RSA256((RSAPublicKey) publicKey, null);
 
-        // Verify ISS field of the token to make sure it's from the Cognito source
         String iss = String.format("https://cognito-idp.%s.amazonaws.com/%s", region, poolId);
 
         JWTVerifier verifier = JWT.require(algorithm)
                 .withIssuer(iss)
-                .withClaim("token_use", "id") // make sure you're verifying id token
+                .withClaim("token_use", "id")
                 .build();
 
-        // Verify the token
         DecodedJWT jwt = verifier.verify(tokenResponse.getIdToken());
         String userName = jwt.getClaim("cognito:username").asString();
         logger.debug("here's the user's username: {}", userName);
 
-        // Un-comment the below logger for debugging, otherwise, leave it.
-        // It logs sensitive information (all claims).
-        //logger.debug("here are all the available claims: {}", jwt.getClaims());
-
-        // TO DO decide what you want to do with the info!
-        // for now, I'm just returning username for display back to the browser
+        logger.debug("here are all the available claims: {}", jwt.getClaims());
 
         return jwt;
     }
