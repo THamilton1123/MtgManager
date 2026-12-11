@@ -32,7 +32,6 @@ public class LogOut extends HttpServlet {
             logoutRedirectUrl = (String) context.getAttribute("cognito.logoutRedirectURL");
         }
 
-        // 3. Build the full Cognito logout redirect
         String fullLogoutUrl = logoutUrl + "?client_id=" + clientId
                 + "&logout_uri=" + URLEncoder.encode(logoutRedirectUrl, StandardCharsets.UTF_8);
 
