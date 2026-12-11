@@ -8,39 +8,33 @@ import java.util.List;
  * The type Scryfall search criteria.
  */
 public class SearchCriteria {
-    private String name;          // Card name
-    private boolean exactName = false; // true -> !"name", false -> name
-    private List<SearchFilterTerm> setCodeTerms = new ArrayList<>(); // Set abbreviations (s:lea)
-    private List<SearchFilterTerm> rarityTerms = new ArrayList<>(); // common, uncommon, rare, mythic (r:...)
-    private String oracleText;    // Rules text (o:...)
+    private String name;
+    private boolean exactName = false;
+    private List<SearchFilterTerm> setCodeTerms = new ArrayList<>();
+    private List<SearchFilterTerm> rarityTerms = new ArrayList<>();
+    private String oracleText;
     private List<SearchFilterTerm> superTypeTerms = new ArrayList<>();
     private List<SearchFilterTerm> cardTypeTerms = new ArrayList<>();
     private List<SearchFilterTerm> subTypeTerms = new ArrayList<>();
-    // Scryfall combines format and legality into a single keyword
-    // (legal:commander, banned:modern, restricted:vintage).
-    // If legality is "Not Legal", Scryfall uses -legal:format
-    private List<SearchFilterTerm> legalityTerms = new ArrayList<>(); // Paired legality:format (e.g., legal:commander, not_legal:standard)
-    // Because manaCost uses {2}{U}, JAX-RS WebTarget.queryParam() will throw an IllegalArgumentException
-    // if { and } aren't escaped or if the URI template parser sees them. Replacing { with %7B and } with %7D
-    // (or passing a pre-encoded URI) prevents that crash.
-    private String manaCost;      // Specific mana symbols (m:{2}{U})
-    private Integer cmc;          // Mana value
-    private boolean noManaCost = false; // true -> -has:manacost
-    private List<String> colors = new ArrayList<>(); // e.g., ["U", "R"]
-    private String colorSearchType; // Exactly (c=UR), Include (c:UR), or Exclude (-c:UR), Within (c<=UR)
-    private List<String> colorIdentity = new ArrayList<>(); // e.g., ["W", "B", "G"]
-    private String colorIdentitySearchType; // Exactly (identity=WBG), Include (identity:WBG), or Exclude (-identity:WBG), Within (identity<=WBG)
-    private String power;        // Creature's starting power value
-    private String toughness;    // Creature's starting toughness value
-    private String loyalty;      // Planeswalker's starting Loyalty value
-    private String flavorText;    // Printing's flavor text
-    private String artistName;    // Name of artist credited on Printing(s)
-    private String language;      // Language of Printing
-    private String cmcOperator;   // "=", "<", "<=", ">", ">="
-    private String powerOperator; // "=", "<", "<=", ">", ">="
-    private String toughnessOperator; // "=", "<", "<=", ">", ">="
-    private String loyaltyOperator; // "=", "<", "<=", ">", ">="
-    private String uniqueMode = "cards"; // "cards", "art", or "prints"
+    private List<SearchFilterTerm> legalityTerms = new ArrayList<>();
+    private String manaCost;
+    private Integer cmc;
+    private boolean noManaCost = false;
+    private List<String> colors = new ArrayList<>();
+    private String colorSearchType;
+    private List<String> colorIdentity = new ArrayList<>();
+    private String colorIdentitySearchType;
+    private String power;
+    private String toughness;
+    private String loyalty;
+    private String flavorText;
+    private String artistName;
+    private String language;
+    private String cmcOperator;
+    private String powerOperator;
+    private String toughnessOperator;
+    private String loyaltyOperator;
+    private String uniqueMode = "cards";
     private boolean includeExtras = false;
     private boolean includeVariations = false;
     private boolean includeMultilingual = false;
@@ -48,45 +42,43 @@ public class SearchCriteria {
     public SearchCriteria() {}
 
     /**
+     * Parses search form parameters from an incoming {@link HttpServletRequest} into a populated
+     * {@link SearchCriteria} instance. Extracts card name and exact-match settings, Oracle rules
+     * text, multi-term {@code IS}/{@code NOT} and {@code AND}/{@code OR} filter groups (sets,
+     * rarities, supertypes, card types, subtypes, and format legalities), unique deduplication
+     * mode, and global inclusion toggles (extras, variations, and multilingual printings).
      *
-     * @param req
-     * @return
+     * @param req the incoming {@link HttpServletRequest} submitted from the card search form
+     * @return a populated {@link SearchCriteria} object reflecting the active request parameters
      */
     public static SearchCriteria buildCriteriaFromRequest(HttpServletRequest req) {
         SearchCriteria criteria = new SearchCriteria();
 
-        // Query filter: Card Name
         String searchName = req.getParameter("searchName");
         if (searchName != null && !searchName.trim().isEmpty()) {
             criteria.setName(searchName);
         }
         criteria.setExactName("true".equals(req.getParameter("exactName")));
 
-        // Query filters: Set and Rarity (IS/NOT & AND/OR terms)
         criteria.setSetCodeTerms(parseFilterTerms(req, "setCode", "setCodeNegated", "setCodeJoin"));
         criteria.setRarityTerms(parseFilterTerms(req, "rarity", "rarityNegated", "rarityJoin"));
 
-        // Query filter: Rules (Oracle) Text
         String oracleText = req.getParameter("oracleText");
         if (oracleText != null && !oracleText.trim().isEmpty()) {
             criteria.setOracleText(oracleText.trim());
         }
 
-        // Query filters: Supertype, Card Type, and Subtype (Gatherer-style IS/NOT & AND/OR terms)
         criteria.setSuperTypeTerms(parseFilterTerms(req, "superType", "superTypeNegated", "superTypeJoin"));
         criteria.setCardTypeTerms(parseFilterTerms(req, "cardType", "cardTypeNegated", "cardTypeJoin"));
         criteria.setSubTypeTerms(parseFilterTerms(req, "subType", "subTypeNegated", "subTypeJoin"));
 
-        // Query filters: Paired Legality + Format (IS/NOT & AND/OR terms, e.g. "legal:commander")
         criteria.setLegalityTerms(parseFilterTerms(req, "legalityTerm", "legalityTermNegated", "legalityTermJoin"));
 
-        // Query parameter: unique mode ("cards", "art", or "prints")
         String uniqueMode = req.getParameter("uniqueMode");
         if (uniqueMode != null && !uniqueMode.trim().isEmpty()) {
             criteria.setUniqueMode(uniqueMode.trim());
         }
 
-        // Query parameters: include extras, variations, and/or multilingual
         criteria.setIncludeExtras("true".equals(req.getParameter("includeExtras")));
         criteria.setIncludeVariations("true".equals(req.getParameter("includeVariations")));
         criteria.setIncludeMultilingual("true".equals(req.getParameter("includeMultilingual")));
@@ -94,6 +86,18 @@ public class SearchCriteria {
         return criteria;
     }
 
+    /**
+     * Parses parallel multi-value request parameter arrays into an ordered list of
+     * {@link SearchFilterTerm} objects representing {@code IS}/{@code NOT} negation and
+     * {@code AND}/{@code OR} join semantics. Blank values are skipped, and the first term's
+     * join operator always defaults to {@code AND} ({@code joinWithOr = false}).
+     *
+     * @param req          the incoming {@link HttpServletRequest} containing the filter parameter arrays
+     * @param valueParam   the request parameter name holding the filter values
+     * @param negatedParam the request parameter name holding parallel {@code "true"}/{@code "false"} negation flags
+     * @param joinParam    the request parameter name holding parallel {@code "AND"}/{@code "OR"} join operators
+     * @return a {@link List} of populated {@link SearchFilterTerm} instances, or an empty list if no values are present
+     */
     private static List<SearchFilterTerm> parseFilterTerms(HttpServletRequest req,
                                                            String valueParam,
                                                            String negatedParam,
