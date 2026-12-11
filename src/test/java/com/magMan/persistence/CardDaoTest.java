@@ -19,6 +19,10 @@ class CardDaoTest {
     GenericDao<Card> cardDao;
     GenericDao<Ruling> rulingDao;
 
+    /**
+     * Initializes fresh {@link GenericDao} instances for {@link Card} and {@link Ruling}
+     * and resets the test database by executing {@code cleanDB.sql} before each JUnit test.
+     */
     @BeforeEach
     void setUp() {
         cardDao = new GenericDao<>(Card.class);
@@ -27,6 +31,10 @@ class CardDaoTest {
         database.runSQL("cleanDB.sql");
     }
 
+    /**
+     * Verifies that {@link GenericDao#getById(int)} retrieves an existing {@link Card}
+     * record (ID {@code 1}) with its expected name, converted mana cost, and type.
+     */
     @Test
     void getByIdSuccess() {
         Card retrievedCard = cardDao.getById(1);
@@ -37,6 +45,10 @@ class CardDaoTest {
         assertEquals("Instant", retrievedCard.getCardType());
     }
 
+    /**
+     * Verifies that {@link GenericDao#update(Object)} persists modifications to an existing
+     * {@link Card} entity in the database and that subsequent retrieval reflects the updated state.
+     */
     @Test
     void updateSuccess() {
         Card cardToUpdate = cardDao.getById(1);
@@ -47,6 +59,11 @@ class CardDaoTest {
         assertEquals(cardToUpdate, actualCard);
     }
 
+    /**
+     * Verifies that {@link GenericDao#insert(Object)} persists a new {@link Card} entity
+     * to the database, assigns a non-zero generated ID, and allows accurate retrieval of
+     * the inserted record.
+     */
     @Test
     void insertSuccess() {
         Card cardToInsert = new Card("Static Orb", 3, "Artifact", 1);
@@ -60,6 +77,10 @@ class CardDaoTest {
         assertEquals(cardToInsert, insertedCard);
     }
 
+    /**
+     * Verifies that deleting a {@link Card} via {@link GenericDao#delete(Object)} removes
+     * the card record and cascades deletion to all associated {@link Ruling} entities.
+     */
     @Test
     void deleteWithRulingsSuccess() {
         Card urzaLordHighArtificer = cardDao.getById(3);
@@ -80,6 +101,10 @@ class CardDaoTest {
         }
     }
 
+    /**
+     * Verifies that {@link GenericDao#getAll()} retrieves all seeded {@link Card} records
+     * from the test database and that every persisted card is present in the returned list.
+     */
     @Test
     void getAllSuccess() {
         List<Card> cards = cardDao.getAll();
@@ -91,6 +116,10 @@ class CardDaoTest {
         }
     }
 
+    /**
+     * Verifies that {@link GenericDao#getByPropertyEqual(String, Object)} queries {@link Card}
+     * entities by an exact property match ({@code cardName}) and returns the expected matching record.
+     */
     @Test
     void getByPropertyEqualSuccess() {
         Card jaceWielderOfMysteries = cardDao.getById(7);
@@ -99,6 +128,11 @@ class CardDaoTest {
         assertEquals(jaceWielderOfMysteries, cards.get(0));
     }
 
+    /**
+     * Verifies that {@link GenericDao#getByPropertyLike(String, Object)} queries {@link Card}
+     * entities using a substring match ({@code cardName} containing {@code "in"}) and returns
+     * all expected matching records.
+     */
     @Test
     void getByPropertyLikeSuccess() {
         Card solRing = cardDao.getById(2);
@@ -109,6 +143,11 @@ class CardDaoTest {
         assertTrue(cards.containsAll(List.of(solRing, tinker, weldingJar)));
     }
 
+    /**
+     * Verifies that {@link GenericDao#getByPropertiesEqual} queries {@link Card} entities
+     * using multiple exact property criteria ({@code ownerId} and {@code scryfallUuid}) and
+     * returns the single expected matching record.
+     */
     @Test
     void getByPropertiesEqualSuccess() {
         Card counterspell = cardDao.getById(1);
@@ -122,6 +161,12 @@ class CardDaoTest {
         assertEquals(counterspell, cards.get(0));
     }
 
+    /**
+     * Verifies that {@link GenericDao#getByPropertiesEqualAndLike} queries {@link Card}
+     * entities by combining exact property matches ({@code ownerId} and {@code scryfallUuid})
+     * with a substring match ({@code cardName} containing {@code "in"}) and returns the
+     * single expected matching record.
+     */
     @Test
     void getByPropertiesEqualAndLikeSuccess() {
         Card solRing = cardDao.getById(2);
@@ -136,6 +181,11 @@ class CardDaoTest {
         assertEquals(solRing, cards.get(0));
     }
 
+    /**
+     * Verifies user collection isolation in {@link GenericDao#getByPropertiesEqual} by
+     * confirming that querying for a {@link Card} using its {@code scryfallUuid} paired with
+     * a different {@code ownerId} returns no results.
+     */
     @Test
     void getByPropertiesEqualCrossUserIsolationSuccess() {
         Card counterspell = cardDao.getById(1); // owned by test-owner-1
@@ -148,6 +198,12 @@ class CardDaoTest {
         assertTrue(otherUserCards.isEmpty());
     }
 
+    /**
+     * Verifies that inserting a {@link Card} with a populated format {@code legalities} map
+     * via {@link GenericDao#insert} persists the {@code card_legalities} element collection
+     * and accurately restores all four format legality mappings ({@code commander},
+     * {@code modern}, {@code standard}, and {@code vintage}) upon retrieval.
+     */
     @Test
     void insertAndRetrieveWithLegalitiesSuccess() {
         Card cardToInsert = new Card("Lightning Bolt", 1, "Instant", 4);
@@ -172,6 +228,11 @@ class CardDaoTest {
         assertEquals("legal", retrievedCard.getLegalities().get("vintage"));
     }
 
+    /**
+     * Verifies that modifying an existing {@link Card}'s {@code legalities} map (updating
+     * a format status and removing another) and calling {@link GenericDao#update} persists
+     * the changes to the {@code card_legalities} element collection in the database.
+     */
     @Test
     void updateLegalitiesSuccess() {
         Card tinker = cardDao.getById(5);
@@ -186,6 +247,11 @@ class CardDaoTest {
         assertFalse(updatedTinker.getLegalities().containsKey("oldschool"));
     }
 
+    /**
+     * Verifies that inserting a new {@link Card} with an attached {@link Ruling} via
+     * {@link GenericDao#insert} cascades persistence to the {@code rulings} table,
+     * assigns a non-zero ruling ID, and restores the ruling upon card retrieval.
+     */
     @Test
     void insertWithRulingsCascadeSuccess() {
         Card cardWithRuling = new Card("Blood Moon", 3, "Enchantment", 1);
@@ -209,11 +275,19 @@ class CardDaoTest {
         assertNotEquals(0, retrievedCard.getRulings().get(0).getId());
     }
 
+    /**
+     * Verifies that calling {@link GenericDao#getById} with a non-existent primary key
+     * ({@code 9999}) returns {@code null}.
+     */
     @Test
     void getByIdNonExistentReturnsNull() {
         assertNull(cardDao.getById(9999));
     }
 
+    /**
+     * Resets the test database to its clean baseline state by executing {@code cleanDB.sql}
+     * after all tests in the class have completed.
+     */
     @AfterAll
     static void cleanUp() {
         Database database = Database.getInstance();
