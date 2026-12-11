@@ -48,10 +48,16 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Handles ANY combination of search filters in one method.
+     * Executes a card search against Scryfall's {@code /cards/search} API endpoint using
+     * the query string generated from the provided {@link SearchCriteria}. Escapes curly
+     * braces in mana symbols ({@code {` -> {@code %7B}, {@code `} -> {@code %7D}) so JAX-RS
+     * URI template parsing does not fail, applies unique deduplication and inclusion
+     * flags (extras, variations, multilingual), orders results alphabetically by name,
+     * and aggregates all paginated result pages.
      *
-     * @param criteria
-     * @return
+     * @param criteria the {@link SearchCriteria} containing the user's selected search filters
+     * @return a Jackson {@link JsonNode} array containing all matching Scryfall card objects,
+     *         or {@code null} if the generated query is empty or no matches are found
      */
     public JsonNode searchScryfall(SearchCriteria criteria) {
         String query = buildQueryString(criteria);
@@ -76,11 +82,15 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Pure Java query builder: converts a criteria object into Scryfall syntax.
-     * Package-private/public so JUnit can test permutations offline with zero API calls!
+     * Converts a {@link SearchCriteria} instance into a Scryfall search query string.
+     * Translates active filters—including exact or partial card name, sets, rarities,
+     * Oracle rules text, flavor text, artist, language, supertypes, card types, subtypes,
+     * format legalities, mana cost (or absence thereof), color/color identity constraints,
+     * and numeric card statistics (CMC, power, toughness, loyalty)—into Scryfall query syntax,
+     * appending {@code not:digital} whenever at least one filter term is present.
      *
-     * @param criteria
-     * @return
+     * @param criteria the {@link SearchCriteria} object containing the user's selected search parameters
+     * @return a space-delimited Scryfall query string, or an empty string if {@code criteria} is {@code null} or has no active filters
      */
     public String buildQueryString(SearchCriteria criteria) {
         if (criteria == null) {
@@ -194,9 +204,14 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
+     * Executes an HTTP GET request against the provided Scryfall {@link WebTarget}, enforcing
+     * rate limits between requests and automatically following {@code next_page} pagination links
+     * for {@code "list"} responses. Handles both paginated {@code "list"} payloads and single
+     * {@code "card"} objects, aggregating all returned items into a combined JSON array.
      *
-     * @param initialTarget
-     * @return
+     * @param initialTarget the configured JAX-RS {@link WebTarget} representing the initial Scryfall API request
+     * @return a Jackson {@link JsonNode} array containing all extracted JSON objects, or {@code null}
+     *         if no items were returned or an HTTP/parsing error occurred
      */
     private JsonNode executeAndExtractDataNode(WebTarget initialTarget) {
         Client client = ClientBuilder.newClient();
@@ -245,7 +260,12 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Helper to retrieve a single Scryfall catalog endpoint and add its string entries to targetSet.
+     * Fetches a named catalog from Scryfall's {@code /catalog/} API endpoint while enforcing
+     * rate limits, extracts all non-blank string entries from the response's {@code data} array,
+     * and adds the trimmed values into the provided target set.
+     *
+     * @param catalogName the Scryfall catalog endpoint slug to query (e.g., {@code "supertypes"}, {@code "card-types"})
+     * @param targetSet   the mutable {@link Set} to populate with trimmed catalog items
      */
     private void fetchCatalogItems(String catalogName, Set<String> targetSet) {
         Client client = ClientBuilder.newClient();
@@ -277,9 +297,10 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Fetches all official MTG supertypes from Scryfall's catalog API.
+     * Fetches all official Magic: The Gathering supertypes from Scryfall's {@code supertypes}
+     * catalog endpoint, deduplicates them, and returns them sorted alphabetically (case-insensitive).
      *
-     * @return alphabetically sorted list of supertypes
+     * @return a sorted {@link List} of all official MTG supertype names
      */
     public List<String> getAllSuperTypes() {
         Set<String> items = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -288,9 +309,10 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Fetches all official MTG card types from Scryfall's catalog API.
+     * Fetches all official Magic: The Gathering card types from Scryfall's {@code card-types}
+     * catalog endpoint, deduplicates them, and returns them sorted alphabetically (case-insensitive).
      *
-     * @return alphabetically sorted list of card types
+     * @return a sorted {@link List} of all official MTG card type names
      */
     public List<String> getAllCardTypes() {
         Set<String> items = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -299,9 +321,12 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Fetches all subtype catalogs from Scryfall, deduplicates, and sorts alphabetically.
+     * Fetches all official Magic: The Gathering subtypes across every subtype catalog defined
+     * in {@link #SUBTYPE_CATALOGS} (artifacts, battles, creatures, enchantments, lands,
+     * planeswalkers, and spells), deduplicates them, and returns them sorted alphabetically
+     * (case-insensitive).
      *
-     * @return sorted list of all MTG subtypes
+     * @return a sorted {@link List} of all unique MTG subtype names
      */
     public List<String> getAllSubtypes() {
         Set<String> uniqueSubtypes = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -312,8 +337,11 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
+     * Fetches all Magic: The Gathering sets from Scryfall's {@code /sets/} endpoint,
+     * deserializes them into {@link ScryfallSet} objects, excludes digital-only sets,
+     * and returns the remaining sets sorted alphabetically by set name (case-insensitive).
      *
-     * @return
+     * @return a sorted {@link List} of non-digital {@link ScryfallSet} instances
      */
     public List<ScryfallSet> getAllSets() {
         List<ScryfallSet> sets = new ArrayList<>();
@@ -338,10 +366,14 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Dynamically fetches all supported MTG formats by inspecting the "legalities"
-     * object on a canonical card ("Lightning Bolt") from Scryfall's API.
+     * Dynamically retrieves all Magic: The Gathering formats supported by Scryfall by querying
+     * a canonical card ({@code "Lightning Bolt"}) from {@code /cards/named} and inspecting its
+     * {@code legalities} object keys. Maps each raw lowercase format key to a human-readable
+     * display label and returns the entries in a {@link LinkedHashMap} sorted alphabetically by
+     * display label (case-insensitive).
      *
-     * @return Map of raw Scryfall format key -> display label, sorted alphabetically by display label
+     * @return a {@link Map} of raw Scryfall format keys to formatted display labels, ordered
+     *         alphabetically by display label (or an empty map if the API request fails)
      */
     public Map<String, String> getAllFormats() {
         List<Map.Entry<String, String>> entries = new ArrayList<>();
@@ -376,11 +408,14 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Algorithmically converts raw Scryfall format keys (e.g., "paupercommander",
-     * "standardbrawl", "predh", "tlr") into readable display labels.
+     * Converts a raw Scryfall format key (such as {@code "paupercommander"},
+     * {@code "standardbrawl"}, {@code "predh"}, or {@code "tlr"}) into a human-readable
+     * display label. Splits underscores, hyphens, and compound suffixes ({@code brawl},
+     * {@code commander}, {@code school}), capitalizes acronyms lacking vowels and trailing
+     * {@code "dh"} abbreviations, and applies title case to standard words.
      *
-     * @param rawFormatKey
-     * @return
+     * @param rawFormatKey the raw lowercase Scryfall format key to format
+     * @return the formatted human-readable format display label
      */
     private String formatDisplayLabel(String rawFormatKey) {
         String spaced = rawFormatKey
@@ -411,9 +446,12 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
+     * Fetches a single card printing from Scryfall's {@code /cards/{id}} endpoint using its
+     * unique Scryfall UUID. Returns {@code null} if the provided UUID is {@code null} or blank.
      *
-     * @param uuid
-     * @return
+     * @param uuid the Scryfall UUID of the specific card printing to retrieve
+     * @return a Jackson {@link JsonNode} array containing the matching card JSON object,
+     *         or {@code null} if {@code uuid} is null/blank or the card could not be retrieved
      */
     public JsonNode getPrintingByUuid(String uuid) {
         if (uuid == null || uuid.trim().isEmpty()) {
@@ -425,8 +463,14 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Converts a list of SearchFilterTerms into Scryfall prefix syntax (e.g., s:, r:, t:),
-     * supporting IS/NOT negation, multi-word quoting, and AND/OR grouping.
+     * Converts a list of {@link SearchFilterTerm} objects into Scryfall prefixed query tokens
+     * (such as {@code s:}, {@code r:}, or {@code t:}) and appends them to {@code terms}.
+     * Normalizes values to lowercase, quotes multi-word values, prefixes negated terms with
+     * {@code -}, and wraps sequential {@code OR}-joined terms in parenthesized {@code (A OR B)} groups.
+     *
+     * @param terms       the mutable list of Scryfall query tokens to append to
+     * @param prefix      the Scryfall search field prefix (e.g., {@code "s"}, {@code "r"}, or {@code "t"})
+     * @param filterTerms the ordered list of {@link SearchFilterTerm} criteria to format; ignored if null or empty
      */
     private void appendPrefixedFilterTerms(List<String> terms, String prefix, List<SearchFilterTerm> filterTerms) {
         if (filterTerms == null || filterTerms.isEmpty()) {
@@ -468,11 +512,14 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
+     * Appends a numeric or stat comparison term (such as {@code cmc=3}, {@code pow>=4},
+     * {@code tou<=2}, or {@code loy=5}) to {@code terms} when {@code value} is present,
+     * defaulting the comparison operator to {@code "="} if null or blank.
      *
-     * @param terms
-     * @param prefix
-     * @param operator
-     * @param value
+     * @param terms    the mutable list of Scryfall query tokens to append to
+     * @param prefix   the Scryfall stat field prefix (e.g., {@code "cmc"}, {@code "pow"}, {@code "tou"}, or {@code "loy"})
+     * @param operator the comparison operator ({@code "="}, {@code "<"}, {@code "<="}, {@code ">"}, or {@code ">="}); defaults to {@code "="}
+     * @param value    the target stat value to compare against; ignored if null or blank
      */
     private void appendStatTerm(List<String> terms, String prefix, String operator, String value) {
         if (isPresent(value)) {
@@ -482,11 +529,15 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Converts paired legality:format SearchFilterTerms (e.g., "legal:commander", "not_legal:standard")
-     * into Scryfall legality syntax, supporting IS/NOT negation and AND/OR grouping.
+     * Converts paired {@code status:format} {@link SearchFilterTerm} items (such as
+     * {@code "legal:commander"} or {@code "not_legal:standard"}) into Scryfall legality query
+     * syntax and appends them to {@code terms}. Translates {@code "not_legal"} into negated
+     * {@code -legal:format} syntax (inverting double negations when {@code isNegated} is
+     * {@code true}) and groups sequential {@code OR}-joined terms in parentheses.
      *
-     * @param terms
-     * @param filterTerms
+     * @param terms       the mutable list of Scryfall query tokens to append to
+     * @param filterTerms the ordered list of paired {@code status:format} {@link SearchFilterTerm}
+     *                    criteria to format; ignored if null or empty
      */
     private void appendLegalityFilterTerms(List<String> terms, List<SearchFilterTerm> filterTerms) {
         if (filterTerms == null || filterTerms.isEmpty()) {
@@ -538,7 +589,9 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     *
+     * Enforces a thread-safe minimum delay ({@value #MIN_DELAY_MS} milliseconds) between
+     * consecutive outbound Scryfall API requests using {@link #rateLimitLock}, sleeping the
+     * calling thread as needed to respect Scryfall's rate-limit guidelines.
      */
     private static void enforceRateLimit() {
         rateLimitLock.lock();
@@ -559,18 +612,22 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
+     * Checks whether a {@link String} is non-null and contains at least one non-whitespace character.
      *
-     * @param value
-     * @return
+     * @param value the {@link String} to inspect
+     * @return {@code true} if {@code value} is not {@code null} and not blank; {@code false} otherwise
      */
     private boolean isPresent(String value) {
         return value != null && !value.trim().isEmpty();
     }
 
     /**
+     * Trims leading and trailing whitespace from an input string and escapes double quotes
+     * ({@code "} to {@code \"}) so the value can be safely embedded inside a quoted Scryfall
+     * query expression.
      *
-     * @param input
-     * @return
+     * @param input the raw non-null string to trim and escape
+     * @return the trimmed string with double quotes backslash-escaped
      */
     private String escapeQuotes(String input) {
         return input.trim().replace("\"", "\\\"");
