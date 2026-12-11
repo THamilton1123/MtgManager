@@ -17,12 +17,20 @@ class ScryfallDaoTest {
     // 1. OFFLINE UNIT TESTS (Instant, 0 API requests, tests query permutations)
     // =========================================================================
 
+    /**
+     * Verifies that {@link ScryfallDao#buildQueryString} returns an empty string when
+     * provided with either {@code null} or an empty {@link SearchCriteria} instance.
+     */
     @Test
     void buildQueryString_nullOrEmptyCriteriaReturnsEmptyString() {
         assertEquals("", dao.buildQueryString(null));
         assertEquals("", dao.buildQueryString(new SearchCriteria()));
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#buildQueryString} formats an exact-name search
+     * criterion into Scryfall's quoted exact-match syntax ({@code !"Propaganda" not:digital}).
+     */
     @Test
     void buildQueryString_exactName() {
         SearchCriteria criteria = new SearchCriteria();
@@ -32,6 +40,11 @@ class ScryfallDaoTest {
         assertEquals("!\"Propaganda\" not:digital", dao.buildQueryString(criteria));
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#buildQueryString} formats a partial card name alongside
+     * Oracle rules text containing embedded double quotes, escaping internal quotes into valid
+     * Scryfall query syntax ({@code Urza fo:"Draw \"two\" cards" not:digital}).
+     */
     @Test
     void buildQueryString_partialNameAndEscapedQuotes() {
         SearchCriteria criteria = new SearchCriteria();
@@ -42,6 +55,11 @@ class ScryfallDaoTest {
         assertEquals("Urza fo:\"Draw \\\"two\\\" cards\" not:digital", dao.buildQueryString(criteria));
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#buildQueryString} formats supertype, card type,
+     * subtype, and numeric card statistic comparisons ({@code cmc<=}, {@code pow>=},
+     * {@code tou=}, and {@code loy>}) into the expected Scryfall query syntax.
+     */
     @Test
     void buildQueryString_typesAndNumericOperators() {
         SearchCriteria criteria = new SearchCriteria();
@@ -64,6 +82,11 @@ class ScryfallDaoTest {
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#buildQueryString} formats negated types ({@code -t:artifact}),
+     * parenthesized {@code OR}-joined subtype groups ({@code (t:human OR t:elf)}), and quoted
+     * multi-word subtypes ({@code -t:"time lord"}) into valid Scryfall query syntax.
+     */
     @Test
     void buildQueryString_gathererTypeNegationOrGroupingAndMultiWord() {
         SearchCriteria criteria = new SearchCriteria();
@@ -82,6 +105,11 @@ class ScryfallDaoTest {
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#buildQueryString} formats color search modes
+     * ({@code c=} for {@code "Exactly"} and {@code -c:} for {@code "Exclude"}) alongside
+     * mana cost filters ({@code m:} and {@code -has:manacost}) into valid Scryfall query syntax.
+     */
     @Test
     void buildQueryString_colorModesAndManaCost() {
         // Exact colors + mana cost
@@ -101,6 +129,11 @@ class ScryfallDaoTest {
         assertEquals("-has:manacost -c:BG not:digital", dao.buildQueryString(excludeCriteria));
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#buildQueryString} translates color identity search
+     * modes ({@code identity=} for {@code "Exactly"} and {@code identity<=} for {@code "Within"})
+     * into valid Scryfall query syntax.
+     */
     @Test
     void buildQueryString_colorIdentityModes() {
         SearchCriteria exactIdentity = new SearchCriteria();
@@ -117,6 +150,11 @@ class ScryfallDaoTest {
         assertEquals("identity<=WU not:digital", dao.buildQueryString(withinIdentity));
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#buildQueryString} formats combined set code, rarity,
+     * flavor text, artist name, language, and format legality ({@code not_legal:commander} to
+     * {@code -legal:commander}) criteria into valid Scryfall query syntax.
+     */
     @Test
     void buildQueryString_formatLegalitySetRarityFlavorArtistLanguage() {
         SearchCriteria criteria = new SearchCriteria();
@@ -140,6 +178,11 @@ class ScryfallDaoTest {
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#buildQueryString} formats negated set code
+     * ({@code -s:sld}) and negated rarity ({@code -r:common -r:uncommon}) criteria into
+     * valid Scryfall query syntax.
+     */
     @Test
     void buildQueryString_negatedSetAndRarity() {
         SearchCriteria criteria = new SearchCriteria();
@@ -155,6 +198,11 @@ class ScryfallDaoTest {
         assertEquals(expected, dao.buildQueryString(criteria));
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#buildQueryString} translates compound {@code AND}/{@code OR}
+     * format legality criteria—including {@code OR}-grouped clauses and double-negated
+     * {@code not_legal} terms—into valid Scryfall query syntax.
+     */
     @Test
     void buildQueryString_compoundLegalityAndOrNotLogic() {
         SearchCriteria criteria = new SearchCriteria();
@@ -174,6 +222,11 @@ class ScryfallDaoTest {
     // 2. LIVE API TESTS (Rate-limited automatically at >= 550ms per request)
     // =========================================================================
 
+    /**
+     * Verifies that {@link ScryfallDao#searchScryfall} queries Scryfall's live API for an
+     * exact card name ({@code "Propaganda"}) with {@code uniqueMode} set to {@code "prints"}
+     * and returns a non-empty JSON array containing multiple distinct printings.
+     */
     @Test
     void searchScryfall_exactNameAllPrintingsReturnsMultiplePrintings() {
         SearchCriteria criteria = new SearchCriteria();
@@ -189,6 +242,11 @@ class ScryfallDaoTest {
         assertEquals("Propaganda", results.get(0).path("name").asText());
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#searchScryfall} queries Scryfall's live API for an
+     * exact card name ({@code "Propaganda"}) with {@code uniqueMode} set to {@code "cards"}
+     * and collapses all printings into a single card result.
+     */
     @Test
     void searchScryfall_uniqueCardsCollapsesPrintingsToOne() {
         SearchCriteria criteria = new SearchCriteria();
@@ -202,6 +260,11 @@ class ScryfallDaoTest {
         assertEquals(1, results.size(), "Expected unique=cards to return exactly 1 card");
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#searchScryfall} properly encodes curly braces in
+     * mana cost strings (such as {@code "{2}{U}"}) without triggering a JAX-RS URI template
+     * exception and retrieves the expected matching card from Scryfall.
+     */
     @Test
     void searchScryfall_manaCostWithCurlyBracesDoesNotThrowUriException() {
         SearchCriteria criteria = new SearchCriteria();
@@ -216,6 +279,11 @@ class ScryfallDaoTest {
         assertEquals("Propaganda", results.get(0).path("name").asText());
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#getPrintingByUuid} queries Scryfall's live
+     * {@code /cards/{id}} endpoint using a verified card UUID and returns a single-element
+     * JSON array containing the matching card object.
+     */
     @Test
     void getPrintingByUuid_returnsSingleCardArray() {
         // Grab a verified real UUID from a live Propaganda search
@@ -237,12 +305,21 @@ class ScryfallDaoTest {
         assertEquals("Propaganda", results.get(0).path("name").asText());
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#searchScryfall} immediately returns {@code null}
+     * without making an outbound Scryfall API request when given an empty {@link SearchCriteria}.
+     */
     @Test
     void searchScryfall_emptyCriteriaReturnsNullWithoutCallingApi() {
         JsonNode results = dao.searchScryfall(new SearchCriteria());
         assertNull(results);
     }
 
+    /**
+     * Verifies that {@link ScryfallDao#getAllFormats} retrieves the live format list from
+     * Scryfall and maps raw format keys (such as {@code "commander"}, {@code "paupercommander"},
+     * {@code "standardbrawl"}, and {@code "predh"}) to their expected human-readable display labels.
+     */
     @Test
     void getAllFormats_returnsDynamicallyFormattedLiveFormats() {
         var formats = dao.getAllFormats();
