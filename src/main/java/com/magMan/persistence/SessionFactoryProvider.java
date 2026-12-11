@@ -22,10 +22,8 @@ public class SessionFactoryProvider {
      */
     public static void createSessionFactory() {
 
-        // Load defaults from hibernate.cfg.xml (local database.properties)
         StandardServiceRegistryBuilder registryBuilder = new StandardServiceRegistryBuilder().configure();
 
-        // If running on AWS Elastic Beanstalk, override with RDS environment properties
         if (System.getenv("RDS_HOSTNAME") != null) {
             String dbUrl = "jdbc:mysql://" + System.getenv("RDS_HOSTNAME") + ":"
                     + System.getenv("RDS_PORT") + "/" + System.getenv("RDS_DB_NAME");
@@ -35,16 +33,12 @@ public class SessionFactoryProvider {
             registryBuilder.applySetting("hibernate.connection.password", System.getenv("RDS_PASSWORD"));
         }
 
-        // Create registry
         registry = registryBuilder.build();
 
-        // Create MetadataSources
         MetadataSources sources = new MetadataSources(registry);
 
-        // Create Metadata
         Metadata metadata = sources.getMetadataBuilder().build();
 
-        // Create SessionFactory
         sessionFactory = metadata.getSessionFactoryBuilder().build();
     }
 
