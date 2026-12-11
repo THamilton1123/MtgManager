@@ -43,7 +43,6 @@ class CardDaoTest {
         cardToUpdate.setCardName("FakeCardName");
         cardDao.update(cardToUpdate);
 
-        // retrieve the card and check that the name change worked
         Card actualCard = cardDao.getById(1);
         assertEquals(cardToUpdate, actualCard);
     }
@@ -63,26 +62,19 @@ class CardDaoTest {
 
     @Test
     void deleteWithRulingsSuccess() {
-        // get the card we want to delete that has multiple rulings associated
         Card urzaLordHighArtificer = cardDao.getById(3);
         List<Ruling> rulings = urzaLordHighArtificer.getRulings();
 
-        // get the associated rulings' ID numbers
-        // since this card has more rulings than only the two I have in the database, I used a loop
-        // so whether I associate more rulings to this cord in the future or not, this test should work
         ArrayList<Number> rulingsIdNumbers = new ArrayList<>();
         for (Ruling ruling : rulings) {
             int rulingId = ruling.getId();
             rulingsIdNumbers.add(rulingId);
         }
 
-        // delete the card
         cardDao.delete(urzaLordHighArtificer);
 
-        // verify the card was deleted
         assertNull(cardDao.getById(3));
 
-        // verify the associated rulings were also deleted
         for (Number currentRulingId : rulingsIdNumbers) {
             assertNull(rulingDao.getById((int) currentRulingId));
         }
