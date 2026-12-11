@@ -1,15 +1,12 @@
 package com.magMan.persistence;
 
-import com.magMan.entity.Ruling;
 import jakarta.persistence.criteria.*;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
-import org.hibernate.query.criteria.HibernateCriteriaBuilder;
 
 import java.lang.reflect.Method;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,14 +31,6 @@ public class GenericDao<T> {
      * @param id the Entity id to search by
      * @return an Entity
      */
-    /*
-    public <T> T getById(int id) {
-        Session session = getSession();
-        T entity = (T) session.get(type, id);
-        session.close();
-        return entity;
-    }
-    */
     public T getById(int id) {
         try (Session session = getSession()) {
             return session.get(type, id);
@@ -53,13 +42,6 @@ public class GenericDao<T> {
      * @param entity  Entity to be updated
      */
     public void update(T entity) {
-        /*
-        Session session = getSession();
-        Transaction transaction = session.beginTransaction();
-        session.merge(entity);
-        transaction.commit();
-        session.close();
-        */
         try (Session session = getSession()) {
             Transaction transaction = session.beginTransaction();
             session.merge(entity);
@@ -71,18 +53,6 @@ public class GenericDao<T> {
      * insert a new Entity
      * @param entity  Entity to be inserted
      */
-    /*
-    public int insert(T entity) {
-        int id = 0;
-        Session session = getSession();
-        Transaction transaction = session.beginTransaction();
-        session.persist(entity);
-        transaction.commit();
-        id = getEntityId(entity);
-        session.close();
-        return id;
-    }
-    */
     public int insert(T entity) {
         int id;
         try (Session session = getSession()) {
@@ -98,15 +68,6 @@ public class GenericDao<T> {
      * Delete an Entity
      * @param entity Entity to be deleted
      */
-    /*
-    public void delete(T entity) {
-        Session session = getSession();
-        Transaction transaction = session.beginTransaction();
-        session.delete(entity);
-        transaction.commit();
-        session.close();
-    }
-    */
     public void delete(T entity) {
         try (Session session = getSession()) {
             Transaction transaction = session.beginTransaction();
@@ -121,20 +82,6 @@ public class GenericDao<T> {
      *
      * @return all Entities
      */
-    /*
-    public List<T> getAll() {
-        Session session = getSession();
-
-        CriteriaBuilder builder = session.getCriteriaBuilder();
-
-        CriteriaQuery<T> query = builder.createQuery(type);
-        Root<T> root = query.from(type);
-        List<T> list = session.createQuery(query).getResultList();
-        logger.debug("The list of {} " + list, type);
-        session.close();
-        return list;
-    }
-    */
     public List<T> getAll() {
         try (Session session = getSession()) {
             CriteriaBuilder builder = session.getCriteriaBuilder();
@@ -151,22 +98,6 @@ public class GenericDao<T> {
      * sample usage: getByPropertyEqual("rulingDate", "2022-12-8")
      * sample usage: getByPropertyEqual("cardName", "Counterspell")
      */
-    /*
-    public List<T> getByPropertyEqual(String property, Object value) {
-        Session session = getSession();
-
-        logger.debug("Searching for {}s for " + propertyRulingDate + " = " + value, type);
-
-        CriteriaBuilder builder = session.getCriteriaBuilder();
-        CriteriaQuery<T> query = builder.createQuery(type);
-        Root<T> root = query.from(type);
-        query.select(root).where(builder.equal(root.get(propertyRulingDate), value));
-        List<T> list = session.createSelectionQuery(query).getResultList();
-
-        session.close();
-        return list;
-    }
-    */
     public List<T> getByPropertyEqual(String property, Object value) {
         try (Session session = getSession()) {
             logger.debug("Searching for {}s by {} == {}", type, property, value);
@@ -183,24 +114,6 @@ public class GenericDao<T> {
      * sample usage: getByPropertyLike("cardName", "in")
      * sample usage: getByPropertyLike("rulingText", "win the game")
      */
-    /*
-    public List<T> getByPropertyLike(String property, Object value) {
-        Session session = getSession();
-
-        logger.debug("Searching for  with {} = {}",  property, value);
-
-        CriteriaBuilder builder = session.getCriteriaBuilder();
-        CriteriaQuery<T> query = builder.createQuery(type);
-        Root<T> root = query.from(type);
-        Expression<String> propertyPath = root.get(property);
-
-        query.where(builder.like(propertyPath, "%" + value + "%"));
-
-        List<T> list = session.createQuery( query ).getResultList();
-        session.close();
-        return list;
-    }
-    */
     public List<T> getByPropertyLike(String property, Object value) {
         try (Session session = getSession()) {
             logger.debug("Searching for {}s by {} like {}", type, property, value);
@@ -281,11 +194,8 @@ public class GenericDao<T> {
      */
     public int getEntityId(T entity) {
         try {
-            // Find the 'public int getId()' method on whatever entity is passed in
             Method method = entity.getClass().getMethod("getId");
 
-            // Invoke returns an Object (Integer), but Java automatically
-            // unboxes it down to a primitive 'int' to match this method's return type.
             return (Integer) method.invoke(entity);
 
         } catch (NoSuchMethodException e) {
