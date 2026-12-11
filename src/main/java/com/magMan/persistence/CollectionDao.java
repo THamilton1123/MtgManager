@@ -271,6 +271,19 @@ public class CollectionDao {
         return builder.coalesce(nonEmptyOracle, builder.lower(root.get(FIELD_CARD_NAME)));
     }
 
+    /**
+     * Builds the complete list of JPA Criteria {@link Predicate} filters for querying a user's
+     * card collection. Scopes the query to the specified card owner and delegates each active
+     * search criterion (name, set, rarity, Oracle rules text, supertypes, card types, subtypes,
+     * inclusion toggles, and format legalities) to its respective predicate builder helper.
+     *
+     * @param builder  the JPA {@link CriteriaBuilder} used to construct query predicates
+     * @param query    the active {@link CriteriaQuery} (used for correlated subqueries such as format legalities)
+     * @param root     the root {@link Card} entity in the query
+     * @param ownerId  the trimmed unique Cognito/owner ID of the logged-in user
+     * @param criteria the active {@link SearchCriteria} containing the user's selected filters
+     * @return a mutable {@link List} of {@link Predicate} objects to be combined in the query's WHERE clause
+     */
     private List<Predicate> buildPredicates(CriteriaBuilder builder, CriteriaQuery<?> query, Root<Card> root,
                                             String ownerId, SearchCriteria criteria) {
         List<Predicate> predicates = new ArrayList<>();
@@ -289,6 +302,16 @@ public class CollectionDao {
         return predicates;
     }
 
+    /**
+     * Appends a case-insensitive card name {@link Predicate} to the query filter list if a
+     * search name is present in the criteria. Applies an exact match when {@code exactName}
+     * is enabled, or a partial substring match ({@code LIKE %name%}) otherwise.
+     *
+     * @param builder    the JPA {@link CriteriaBuilder} used to construct the predicate
+     * @param root       the root {@link Card} entity in the query
+     * @param predicates the mutable list of top-level {@code WHERE} predicates to append to
+     * @param criteria   the active {@link SearchCriteria} containing the target card name and exact-match flag
+     */
     private void addNamePredicate(CriteriaBuilder builder, Root<Card> root,
                                   List<Predicate> predicates, SearchCriteria criteria) {
         if (!isPresent(criteria.getName())) {
@@ -302,6 +325,15 @@ public class CollectionDao {
         }
     }
 
+    /**
+     * Appends a case-insensitive Oracle rules text substring {@link Predicate}
+     * ({@code LIKE %oracleText%}) to the query filter list when rules text is provided.
+     *
+     * @param builder    the JPA {@link CriteriaBuilder} used to construct the predicate
+     * @param root       the root {@link Card} entity in the query
+     * @param predicates the mutable list of top-level {@code WHERE} predicates to append to
+     * @param oracleText the rules text search phrase entered by the user; ignored if null or blank
+     */
     private void addOracleTextPredicate(CriteriaBuilder builder, Root<Card> root,
                                         List<Predicate> predicates, String oracleText) {
         if (isPresent(oracleText)) {
@@ -312,6 +344,19 @@ public class CollectionDao {
         }
     }
 
+    /**
+     * Appends case-insensitive JPA Criteria {@link Predicate} filters for a list of
+     * {@link SearchFilterTerm} items against a target {@link Card} entity field. Supports exact
+     * or partial ({@code LIKE %value%}) matching, {@code IS}/{@code NOT} negation (preserving rows
+     * where the column is {@code NULL} when negated), and sequential {@code AND}/{@code OR} grouping.
+     *
+     * @param builder      the JPA {@link CriteriaBuilder} used to construct predicates
+     * @param root         the root {@link Card} entity in the query
+     * @param predicates   the mutable list of top-level {@code WHERE} predicates to append to
+     * @param fieldName    the {@link Card} entity attribute name to filter on (e.g., {@code "cardSetCode"}, {@code "cardType"})
+     * @param filterTerms  the ordered list of {@link SearchFilterTerm} criteria to evaluate; ignored if null or empty
+     * @param partialMatch {@code true} to match substrings with {@code LIKE %value%}, or {@code false} for exact equality
+     */
     private void addFilterTermPredicates(CriteriaBuilder builder, Root<Card> root,
                                          List<Predicate> predicates, String fieldName,
                                          List<SearchFilterTerm> filterTerms, boolean partialMatch) {
@@ -427,6 +472,18 @@ public class CollectionDao {
         }
     }
 
+    /**
+     * Appends JPA Criteria {@link Predicate} filters for the global inclusion toggles
+     * (extras, variations, and multilingual printings). By default—when each flag is
+     * {@code false}—excludes extra set types and layouts (tokens, emblems, memorabilia,
+     * art series, minigames), card variations, and non-English printings while preserving
+     * rows with {@code NULL} set type, layout, or language metadata.
+     *
+     * @param builder    the JPA {@link CriteriaBuilder} used to construct predicates
+     * @param root       the root {@link Card} entity in the query
+     * @param predicates the mutable list of top-level {@code WHERE} predicates to append to
+     * @param criteria   the active {@link SearchCriteria} containing the inclusion toggle flags
+     */
     private void addIncludeTogglePredicates(CriteriaBuilder builder, Root<Card> root,
                                             List<Predicate> predicates, SearchCriteria criteria) {
         if (!criteria.isIncludeExtras()) {
@@ -453,7 +510,15 @@ public class CollectionDao {
     }
 
     /**
-     * Applies Scryfall-style unique deduplication ("cards", "art", or "prints").
+     * Deduplicates a list of {@link Card} entities according to the requested Scryfall-style
+     * unique mode ({@code "cards"}, {@code "art"}, or {@code "prints"}), preserving the
+     * encounter order of the first matching entry for each unique key.
+     *
+     * @param cards      the ordered list of {@link Card} records to deduplicate
+     * @param uniqueMode the deduplication mode ({@code "prints"} returns all rows unchanged,
+     *                   {@code "art"} deduplicates by artwork/illustration, and {@code "cards"}
+     *                   or any null/blank value deduplicates by Oracle card identity)
+     * @return a deduplicated {@link List} of {@link Card} instances in their original relative order
      */
     private List<Card> applyUniqueMode(List<Card> cards, String uniqueMode) {
         String mode = isPresent(uniqueMode) ? uniqueMode.trim().toLowerCase() : "cards";
@@ -471,6 +536,16 @@ public class CollectionDao {
         return new ArrayList<>(uniqueCards.values());
     }
 
+    /**
+     * Resolves the deduplication grouping key for a {@link Card} based on the active unique mode.
+     * In {@code "art"} mode, prefers {@code illustrationId} with fallbacks to {@code scryfallUuid}
+     * and the database {@code id}; in {@code "cards"} mode, prefers {@code scryfallOracleId} with
+     * fallbacks to lowercase {@code cardName} and the database {@code id}.
+     *
+     * @param card the {@link Card} entity whose deduplication key is being resolved
+     * @param mode the normalized lowercase deduplication mode ({@code "art"} or {@code "cards"})
+     * @return a non-null {@link String} key uniquely identifying the card or artwork group
+     */
     private String resolveUniqueKey(Card card, String mode) {
         if ("art".equals(mode)) {
             if (isPresent(card.getIllustrationId())) {
@@ -485,6 +560,12 @@ public class CollectionDao {
         return isPresent(card.getCardName()) ? card.getCardName().toLowerCase() : String.valueOf(card.getId());
     }
 
+    /**
+     * Checks whether a {@link String} is non-null and contains at least one non-whitespace character.
+     *
+     * @param value the {@link String} to inspect
+     * @return {@code true} if {@code value} is not {@code null} and not blank; {@code false} otherwise
+     */
     private boolean isPresent(String value) {
         return value != null && !value.trim().isEmpty();
     }
