@@ -101,7 +101,7 @@
 
         <div class="mtg-filter-box">
             <div class="row">
-                <!-- Left Column: Your 5 Existing Filters -->
+                <!-- Left Column Filters -->
                 <div class="col-md-6">
                     <!-- Row 1: Card Name -->
                     <div class="form-group">
@@ -359,7 +359,7 @@
                     </div>
                 </div>
 
-                <!-- Right Column: Empty slot for your upcoming filters -->
+                <!-- Right Column Filters -->
                 <div class="col-md-6">
                 </div>
             </div>
