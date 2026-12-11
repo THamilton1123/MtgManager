@@ -5,8 +5,8 @@ package com.magMan.scryfall;
  */
 public class SearchFilterTerm {
     private String value;
-    private boolean negated;     // false = IS, true = NOT
-    private boolean joinWithOr;  // false = AND with previous, true = OR with previous
+    private boolean negated;
+    private boolean joinWithOr;
 
     public SearchFilterTerm() {
     }
