@@ -77,9 +77,12 @@ public class SearchScryfall extends HttpServlet {
     }
 
     /**
+     * Deserializes a Jackson {@link JsonNode} array of Scryfall card objects into a
+     * {@link List} of {@link Printing} POJOs. Returns an empty list if the input node
+     * is {@code null} or if a JSON deserialization error occurs.
      *
-     * @param dataArrayNode
-     * @return
+     * @param dataArrayNode the Jackson {@link JsonNode} array containing Scryfall card JSON objects
+     * @return a {@link List} of mapped {@link Printing} instances, or an empty list on null/failure
      */
     private List<Printing> convertDataNodeToPrintingList(JsonNode dataArrayNode) {
         if (dataArrayNode == null) {
@@ -95,10 +98,16 @@ public class SearchScryfall extends HttpServlet {
     }
 
     /**
+     * Converts a list of deserialized Scryfall {@link Printing} POJOs into application
+     * {@link Card} entities for display and collection import. Sanitizes and extracts
+     * card attributes (name, mana value, type line, image URI, Oracle rules text,
+     * illustration ID, and format legalities), falling back to raw {@code card_faces}
+     * JSON nodes in {@code dataArrayNode} for multi-faced cards when top-level fields
+     * are absent.
      *
-     * @param printings
-     * @param dataArrayNode
-     * @return
+     * @param printings     the list of deserialized Scryfall {@link Printing} objects
+     * @param dataArrayNode the corresponding raw Jackson {@link JsonNode} array from Scryfall used for {@code card_faces} fallbacks
+     * @return a {@link List} of populated {@link Card} entities, or an empty list if {@code printings} is {@code null}
      */
     private List<Card> convertPrintingListToCardList(List<Printing> printings, JsonNode dataArrayNode) {
         List<Card> cardList = new ArrayList<>();
@@ -133,9 +142,11 @@ public class SearchScryfall extends HttpServlet {
     }
 
     /**
+     * Extracts a non-empty card name from a Scryfall {@link Printing}, substituting
+     * {@code "Unnamed Object / Token"} when the name is {@code null} or blank.
      *
-     * @param printing
-     * @return
+     * @param printing the Scryfall {@link Printing} to extract the name from
+     * @return the printing's card name, or {@code "Unnamed Object / Token"} if missing
      */
     private String sanitizeCardName(Printing printing) {
         String cleanName = printing.getName();
@@ -146,11 +157,15 @@ public class SearchScryfall extends HttpServlet {
     }
 
     /**
+     * Resolves the integer converted mana cost (mana value) for a Scryfall {@link Printing},
+     * verifying that the card has a non-empty mana cost before converting {@code printing.getCmc()}.
+     * For multi-faced cards where the top-level {@code manaCost} is {@code null}, inspects the
+     * first face in the corresponding raw {@code card_faces} JSON array as a fallback.
      *
-     * @param printings
-     * @param printing
-     * @param dataArrayNode
-     * @return
+     * @param printings     the full list of deserialized Scryfall {@link Printing} objects
+     * @param printing      the specific {@link Printing} whose mana value is being resolved
+     * @param dataArrayNode the corresponding raw Jackson {@link JsonNode} array from Scryfall
+     * @return the integer mana value if the card has a mana cost and numeric CMC; {@code null} otherwise
      */
     private Integer sanitizeCmcValue(List<Printing> printings, Printing printing, JsonNode dataArrayNode) {
         Integer cmcValue = null;
@@ -176,9 +191,12 @@ public class SearchScryfall extends HttpServlet {
     }
 
     /**
+     * Normalizes the type line from a Scryfall {@link Printing} by replacing em dashes
+     * ({@code —}) with standard hyphens ({@code -}), or defaulting to {@code "Token"}
+     * when the type line is {@code null}.
      *
-     * @param printing
-     * @return
+     * @param printing the Scryfall {@link Printing} whose type line is being normalized
+     * @return the normalized type line string, or {@code "Token"} if absent
      */
     private String sanitizeTypeLine(Printing printing) {
         String cleanTypeLine = printing.getTypeLine();
@@ -191,11 +209,15 @@ public class SearchScryfall extends HttpServlet {
     }
 
     /**
+     * Resolves the normal-sized card image URI for a Scryfall {@link Printing}, falling back
+     * to the first face's {@code image_uris.normal} in the raw {@code card_faces} JSON array
+     * for multi-faced cards when top-level {@code imageUris} is absent. Defaults to
+     * {@code "https://scryfall.io"} if no image URI can be found.
      *
-     * @param printings
-     * @param printing
-     * @param dataArrayNode
-     * @return
+     * @param printings     the full list of deserialized Scryfall {@link Printing} objects
+     * @param printing      the specific {@link Printing} whose image URI is being resolved
+     * @param dataArrayNode the corresponding raw Jackson {@link JsonNode} array from Scryfall
+     * @return the resolved normal image URL string, or {@code "https://scryfall.io"} as a fallback
      */
     private String retrieveImageUrl(List<Printing> printings, Printing printing, JsonNode dataArrayNode) {
         String imageUrl = null;
@@ -225,11 +247,15 @@ public class SearchScryfall extends HttpServlet {
     }
 
     /**
+     * Resolves the Oracle rules text for a Scryfall {@link Printing}. When top-level
+     * {@code oracleText} is absent (such as on multi-faced cards), inspects the corresponding
+     * raw {@code card_faces} JSON array in {@code dataArrayNode} and joins all non-empty face
+     * rules texts with {@code "\n//\n"}.
      *
-     * @param printings
-     * @param printing
-     * @param dataArrayNode
-     * @return
+     * @param printings     the full list of deserialized Scryfall {@link Printing} objects
+     * @param printing      the specific {@link Printing} whose Oracle rules text is being resolved
+     * @param dataArrayNode the corresponding raw Jackson {@link JsonNode} array from Scryfall
+     * @return the resolved Oracle rules text string, or {@code null} if none is present
      */
     private String retrieveOracleText(List<Printing> printings, Printing printing, JsonNode dataArrayNode) {
         if (printing.getOracleText() != null) {
@@ -260,11 +286,14 @@ public class SearchScryfall extends HttpServlet {
     }
 
     /**
+     * Resolves the illustration ID for a Scryfall {@link Printing}. When top-level
+     * {@code illustrationId} is absent (such as on multi-faced cards), inspects the
+     * first face in the corresponding raw {@code card_faces} JSON array as a fallback.
      *
-     * @param printings
-     * @param printing
-     * @param dataArrayNode
-     * @return
+     * @param printings     the full list of deserialized Scryfall {@link Printing} objects
+     * @param printing      the specific {@link Printing} whose illustration ID is being resolved
+     * @param dataArrayNode the corresponding raw Jackson {@link JsonNode} array from Scryfall
+     * @return the resolved illustration ID string, or {@code null} if none is present
      */
     private String retrieveIllustrationId(List<Printing> printings, Printing printing, JsonNode dataArrayNode) {
         if (printing.getIllustrationId() != null) {
