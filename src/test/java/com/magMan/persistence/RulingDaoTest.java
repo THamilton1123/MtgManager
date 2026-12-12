@@ -128,6 +128,50 @@ class RulingDaoTest {
     }
 
     /**
+     * Verifies that {@link GenericDao#findPaginated} performs ungrouped server-side
+     * pagination across {@link Ruling} entities, accurately reporting {@code totalCount},
+     * slicing consecutive pages by {@code offset} and {@code limit}, and returning an empty
+     * item list when {@code offset} exceeds {@code totalCount}.
+     */
+    @Test
+    void findPaginatedUngroupedSuccess() {
+        PaginatedResult<Ruling> page1 = rulingDao.findPaginated(null, null, 0, 4, "id", false);
+        assertEquals(6L, page1.getTotalCount());
+        assertEquals(4, page1.getItems().size());
+        assertEquals(1, page1.getItems().get(0).getId());
+        assertEquals(4, page1.getItems().get(3).getId());
+
+        PaginatedResult<Ruling> page2 = rulingDao.findPaginated(null, null, 4, 4, "id", false);
+        assertEquals(6L, page2.getTotalCount());
+        assertEquals(2, page2.getItems().size());
+        assertEquals(5, page2.getItems().get(0).getId());
+        assertEquals(6, page2.getItems().get(1).getId());
+
+        PaginatedResult<Ruling> outOfBounds = rulingDao.findPaginated(null, null, 10, 4, "id", false);
+        assertEquals(6L, outOfBounds.getTotalCount());
+        assertTrue(outOfBounds.getItems().isEmpty());
+    }
+
+    /**
+     * Verifies that {@link GenericDao#findPaginated} performs filtered and SQL-grouped
+     * pagination on {@link Ruling} entities, demonstrating entity-agnostic specification
+     * filtering and grouping across non-{@link Card} entity types.
+     */
+    @Test
+    void findPaginatedFilteredAndGroupedByDateSuccess() {
+        LocalDate targetDate = LocalDate.parse("2018-07-13");
+        GenericDao.CriteriaSpecification<Ruling> dateSpec = (builder, query, root) ->
+                List.of(builder.equal(root.get("rulingDate"), targetDate));
+        GenericDao.GroupExpressionBuilder<Ruling> dateGroup = (builder, root) ->
+                root.get("rulingDate");
+
+        PaginatedResult<Ruling> result = rulingDao.findPaginated(dateSpec, dateGroup, 0, 10, "id", false);
+        assertEquals(1L, result.getTotalCount());
+        assertEquals(1, result.getItems().size());
+        assertEquals(3, result.getItems().get(0).getId());
+    }
+
+    /**
      * Resets the test database to its clean baseline state by executing {@code cleanDB.sql}
      * after all tests in the class have completed.
      */
