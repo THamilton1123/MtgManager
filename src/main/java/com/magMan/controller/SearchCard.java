@@ -3,7 +3,7 @@ package com.magMan.controller;
 import com.magMan.entity.Card;
 import com.magMan.persistence.CollectionDao;
 import com.magMan.persistence.GenericDao;
-import com.magMan.persistence.PaginatedCollectionResult;
+import com.magMan.persistence.PaginatedResult;
 import com.magMan.scryfall.SearchCriteria;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -61,7 +61,7 @@ public class SearchCard extends HttpServlet {
                 CollectionDao collectionDao = new CollectionDao();
 
                 int offset = (page - 1) * pageSize;
-                PaginatedCollectionResult pageResult = collectionDao.searchCollectionPaginated(
+                PaginatedResult pageResult = collectionDao.searchCollectionPaginated(
                         cardOwnerId, criteria, offset, pageSize, sortField, sortDir
                 );
 
@@ -71,7 +71,7 @@ public class SearchCard extends HttpServlet {
                     page = totalPages;
                 }
 
-                req.setAttribute(ATTR_CARDS, pageResult.getCards());
+                req.setAttribute(ATTR_CARDS, pageResult.getItems());
                 req.setAttribute("totalCardsCount", totalCount);
                 req.setAttribute("currentPage", page);
                 req.setAttribute("pageSize", pageSize);
