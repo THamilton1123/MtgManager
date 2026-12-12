@@ -16,7 +16,7 @@ import java.util.Set;
  * Translates {@link SearchCriteria} into Card-specific JPA predicates and deduplication
  * keys, delegating query execution and pagination to {@link GenericDao}.
  */
-public class CollectionDao {
+public class CollectionService {
 
     private static final String FIELD_CARD_NAME = "cardName";
     private static final Set<String> EXTRA_SET_TYPES = Set.of("token", "memorabilia", "minigame");
@@ -28,9 +28,9 @@ public class CollectionDao {
     private final GenericDao<Card> cardDao;
 
     /**
-     * Instantiates a new CollectionDao backed by {@link GenericDao} for {@link Card} entities.
+     * Instantiates a new CollectionService backed by {@link GenericDao} for {@link Card} entities.
      */
-    public CollectionDao() {
+    public CollectionService() {
         this.cardDao = new GenericDao<>(Card.class);
     }
 

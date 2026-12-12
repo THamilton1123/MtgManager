@@ -1,7 +1,7 @@
 package com.magMan.controller;
 
 import com.magMan.entity.Card;
-import com.magMan.persistence.CollectionDao;
+import com.magMan.persistence.CollectionService;
 import com.magMan.persistence.GenericDao;
 import com.magMan.persistence.PaginatedResult;
 import com.magMan.scryfall.SearchCriteria;
@@ -58,10 +58,10 @@ public class SearchCard extends HttpServlet {
                 String sortDir = "desc".equalsIgnoreCase(req.getParameter("sortDir")) ? "desc" : "asc";
 
                 SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
-                CollectionDao collectionDao = new CollectionDao();
+                CollectionService collectionService = new CollectionService();
 
                 int offset = (page - 1) * pageSize;
-                PaginatedResult pageResult = collectionDao.searchCollectionPaginated(
+                PaginatedResult pageResult = collectionService.searchCollectionPaginated(
                         cardOwnerId, criteria, offset, pageSize, sortField, sortDir
                 );
 
