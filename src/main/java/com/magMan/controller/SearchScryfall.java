@@ -236,8 +236,8 @@ public class SearchScryfall extends HttpServlet {
                     }
                 }
             } catch (Exception e) {
-                logger.error(e.getMessage());
-                e.printStackTrace();
+                logger.error("Failed to extract card face image URL from Scryfall data for Printing UUID: {} ({})",
+                        printing.getId(), printing.getName(), e);
             }
         }
         if (imageUrl == null) {
