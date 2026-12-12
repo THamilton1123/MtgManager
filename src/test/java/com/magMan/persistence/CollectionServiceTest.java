@@ -12,34 +12,34 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class CollectionDaoTest {
+class CollectionServiceTest {
 
     private static final String OWNER_ONE = "test-owner-1";
     private static final String OWNER_TWO = "test-owner-2";
 
-    private CollectionDao collectionDao;
+    private CollectionService collectionService;
     private GenericDao<Card> cardDao;
 
     /**
-     * Initializes fresh {@link CollectionDao} and {@link GenericDao} instances for {@link Card}
+     * Initializes fresh {@link CollectionService} and {@link GenericDao} instances for {@link Card}
      * and resets the test database by executing {@code cleanDB.sql} before each JUnit test.
      */
     @BeforeEach
     void setUp() {
-        collectionDao = new CollectionDao();
+        collectionService = new CollectionService();
         cardDao = new GenericDao<>(Card.class);
         Database.getInstance().runSQL("cleanDB.sql");
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} with an empty {@link SearchCriteria}
+     * Verifies that {@link CollectionService#searchCollection} with an empty {@link SearchCriteria}
      * returns all {@link Card} records belonging to the specified owner, sorted alphabetically
      * by card name.
      */
     @Test
     void searchCollectionEmptyCriteriaReturnsAllOwnerCardsSorted() {
         SearchCriteria criteria = new SearchCriteria();
-        List<Card> results = collectionDao.searchCollection(OWNER_ONE, criteria);
+        List<Card> results = collectionService.searchCollection(OWNER_ONE, criteria);
 
         assertEquals(4, results.size());
         assertEquals("Counterspell", results.get(0).getCardName());
@@ -49,19 +49,19 @@ class CollectionDaoTest {
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} returns an empty list when
+     * Verifies that {@link CollectionService#searchCollection} returns an empty list when
      * provided with a {@code null}, blank, or non-existent {@code ownerId}.
      */
     @Test
     void searchCollectionInvalidOwnerReturnsEmptyList() {
         SearchCriteria criteria = new SearchCriteria();
-        assertTrue(collectionDao.searchCollection(null, criteria).isEmpty());
-        assertTrue(collectionDao.searchCollection("   ", criteria).isEmpty());
-        assertTrue(collectionDao.searchCollection("non-existent-owner", criteria).isEmpty());
+        assertTrue(collectionService.searchCollection(null, criteria).isEmpty());
+        assertTrue(collectionService.searchCollection("   ", criteria).isEmpty());
+        assertTrue(collectionService.searchCollection("non-existent-owner", criteria).isEmpty());
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} performs a case-insensitive
+     * Verifies that {@link CollectionService#searchCollection} performs a case-insensitive
      * partial substring search on {@code cardName} when {@code exactName} is {@code false},
      * returning all matching cards for the specified owner in alphabetical order.
      */
@@ -71,14 +71,14 @@ class CollectionDaoTest {
         criteria.setName("in");
         criteria.setExactName(false);
 
-        List<Card> results = collectionDao.searchCollection(OWNER_TWO, criteria);
+        List<Card> results = collectionService.searchCollection(OWNER_TWO, criteria);
         assertEquals(2, results.size());
         assertEquals("Tinker", results.get(0).getCardName());
         assertEquals("Welding Jar", results.get(1).getCardName());
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} enforces case-insensitive exact
+     * Verifies that {@link CollectionService#searchCollection} enforces case-insensitive exact
      * matching on {@code cardName} when {@code exactName} is {@code true}, matching the full
      * card name while excluding partial substrings.
      */
@@ -88,16 +88,16 @@ class CollectionDaoTest {
         criteria.setName("counterspell");
         criteria.setExactName(true);
 
-        List<Card> exactMatch = collectionDao.searchCollection(OWNER_ONE, criteria);
+        List<Card> exactMatch = collectionService.searchCollection(OWNER_ONE, criteria);
         assertEquals(1, exactMatch.size());
         assertEquals("Counterspell", exactMatch.get(0).getCardName());
 
         criteria.setName("Counter");
-        assertTrue(collectionDao.searchCollection(OWNER_ONE, criteria).isEmpty());
+        assertTrue(collectionService.searchCollection(OWNER_ONE, criteria).isEmpty());
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} filters by multiple {@code OR}-joined
+     * Verifies that {@link CollectionService#searchCollection} filters by multiple {@code OR}-joined
      * set code {@link SearchFilterTerm} criteria ({@code "dsc"} OR {@code "cmm"}), returning all
      * matching cards belonging to the specified owner in alphabetical order.
      */
@@ -109,14 +109,14 @@ class CollectionDaoTest {
                 new SearchFilterTerm("cmm", false, true)
         ));
 
-        List<Card> results = collectionDao.searchCollection(OWNER_ONE, criteria);
+        List<Card> results = collectionService.searchCollection(OWNER_ONE, criteria);
         assertEquals(2, results.size());
         assertEquals("Counterspell", results.get(0).getCardName());
         assertEquals("Urza, Lord High Artificer", results.get(1).getCardName());
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} filters by multiple {@code OR}-joined
+     * Verifies that {@link CollectionService#searchCollection} filters by multiple {@code OR}-joined
      * rarity {@link SearchFilterTerm} criteria ({@code "mythic"} OR {@code "rare"}), returning
      * all matching cards belonging to the specified owner in alphabetical order.
      */
@@ -128,14 +128,14 @@ class CollectionDaoTest {
                 new SearchFilterTerm("rare", false, true)
         ));
 
-        List<Card> results = collectionDao.searchCollection(OWNER_TWO, criteria);
+        List<Card> results = collectionService.searchCollection(OWNER_TWO, criteria);
         assertEquals(2, results.size());
         assertEquals("Jace, Wielder of Mysteries", results.get(0).getCardName());
         assertEquals("Omniscience", results.get(1).getCardName());
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} excludes cards matching a negated
+     * Verifies that {@link CollectionService#searchCollection} excludes cards matching a negated
      * rarity {@link SearchFilterTerm} ({@code NOT "mythic"}), returning the remaining cards
      * belonging to the specified owner in alphabetical order.
      */
@@ -147,7 +147,7 @@ class CollectionDaoTest {
                 new SearchFilterTerm("mythic", true, false)
         ));
 
-        List<Card> results = collectionDao.searchCollection(OWNER_TWO, criteria);
+        List<Card> results = collectionService.searchCollection(OWNER_TWO, criteria);
         assertEquals(3, results.size());
         assertEquals("Jace, Wielder of Mysteries", results.get(0).getCardName());
         assertEquals("Tinker", results.get(1).getCardName());
@@ -155,7 +155,7 @@ class CollectionDaoTest {
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} filters cards by a case-insensitive
+     * Verifies that {@link CollectionService#searchCollection} filters cards by a case-insensitive
      * Oracle rules text substring match ({@code "without paying their mana costs"}) and returns
      * the expected matching card for the specified owner.
      */
@@ -164,13 +164,13 @@ class CollectionDaoTest {
         SearchCriteria criteria = new SearchCriteria();
         criteria.setOracleText("without paying their mana costs");
 
-        List<Card> results = collectionDao.searchCollection(OWNER_TWO, criteria);
+        List<Card> results = collectionService.searchCollection(OWNER_TWO, criteria);
         assertEquals(1, results.size());
         assertEquals("Omniscience", results.get(0).getCardName());
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} filters cards by a supertype
+     * Verifies that {@link CollectionService#searchCollection} filters cards by a supertype
      * {@link SearchFilterTerm} ({@code "legendary"}) and returns the expected matching card
      * belonging to the specified owner.
      */
@@ -179,14 +179,14 @@ class CollectionDaoTest {
         SearchCriteria criteria = new SearchCriteria();
         criteria.setSuperTypeTerms(List.of(new SearchFilterTerm("legendary", false, false)));
 
-        List<Card> results = collectionDao.searchCollection(OWNER_ONE, criteria);
+        List<Card> results = collectionService.searchCollection(OWNER_ONE, criteria);
         assertEquals(1, results.size());
         assertEquals("Urza, Lord High Artificer", results.get(0).getCardName());
     }
 
     /**
      * Verifies Gatherer-style boolean filtering across card types and subtypes in
-     * {@link CollectionDao#searchCollection}, confirming both {@code OR}-joined card type
+     * {@link CollectionService#searchCollection}, confirming both {@code OR}-joined card type
      * matching ({@code Instant OR Artifact}) and combined positive/negated subtype filtering
      * ({@code IS Human AND NOT Wizard}).
      */
@@ -200,7 +200,7 @@ class CollectionDaoTest {
                 new SearchFilterTerm("Artifact", false, true)
         ));
 
-        List<Card> instantOrArtifact = collectionDao.searchCollection(OWNER_ONE, orCriteria);
+        List<Card> instantOrArtifact = collectionService.searchCollection(OWNER_ONE, orCriteria);
         assertEquals(2, instantOrArtifact.size());
         assertEquals("Counterspell", instantOrArtifact.get(0).getCardName());
         assertEquals("Sol Ring", instantOrArtifact.get(1).getCardName());
@@ -212,13 +212,13 @@ class CollectionDaoTest {
                 new SearchFilterTerm("Wizard", true, false)
         ));
 
-        List<Card> humanNotWizard = collectionDao.searchCollection(OWNER_ONE, subTypeCriteria);
+        List<Card> humanNotWizard = collectionService.searchCollection(OWNER_ONE, subTypeCriteria);
         assertEquals(1, humanNotWizard.size());
         assertEquals("Urza, Lord High Artificer", humanNotWizard.get(0).getCardName());
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} accurately combines multiple
+     * Verifies that {@link CollectionService#searchCollection} accurately combines multiple
      * simultaneous search criteria—Oracle rules text substring matching ({@code "Add {C}{C}"}),
      * {@code OR}-joined set codes ({@code "dsc"}, {@code "trc"}, or {@code "cmm"}), and rarity
      * filtering ({@code "uncommon"})—to return the single expected matching card.
@@ -236,13 +236,13 @@ class CollectionDaoTest {
                 new SearchFilterTerm("uncommon", false, false)
         ));
 
-        List<Card> results = collectionDao.searchCollection(OWNER_ONE, criteria);
+        List<Card> results = collectionService.searchCollection(OWNER_ONE, criteria);
         assertEquals(1, results.size());
         assertEquals("Sol Ring", results.get(0).getCardName());
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} honors the global inclusion toggles
+     * Verifies that {@link CollectionService#searchCollection} honors the global inclusion toggles
      * ({@code includeExtras}, {@code includeVariations}, and {@code includeMultilingual}),
      * excluding tokens, card variations, and non-English printings by default while returning
      * them when all three flags are enabled.
@@ -274,7 +274,7 @@ class CollectionDaoTest {
         // Default criteria excludes extras, variations, and non-English cards (returns original 4)
         SearchCriteria defaultCriteria = new SearchCriteria();
         defaultCriteria.setUniqueMode("prints");
-        assertEquals(4, collectionDao.searchCollection(OWNER_ONE, defaultCriteria).size());
+        assertEquals(4, collectionService.searchCollection(OWNER_ONE, defaultCriteria).size());
 
         // Enabling all three include flags returns all 7 printings
         SearchCriteria includeAllCriteria = new SearchCriteria();
@@ -282,11 +282,11 @@ class CollectionDaoTest {
         includeAllCriteria.setIncludeExtras(true);
         includeAllCriteria.setIncludeVariations(true);
         includeAllCriteria.setIncludeMultilingual(true);
-        assertEquals(7, collectionDao.searchCollection(OWNER_ONE, includeAllCriteria).size());
+        assertEquals(7, collectionService.searchCollection(OWNER_ONE, includeAllCriteria).size());
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} applies Scryfall-style deduplication
+     * Verifies that {@link CollectionService#searchCollection} applies Scryfall-style deduplication
      * modes accurately across a user's collection: collapsing duplicate printings by
      * {@code scryfallOracleId} in {@code "cards"} mode, collapsing by {@code illustrationId}
      * in {@code "art"} mode, and returning every distinct printing row in {@code "prints"} mode.
@@ -304,21 +304,21 @@ class CollectionDaoTest {
         // "cards" mode collapses by scryfallOracleId -> 4 unique cards
         SearchCriteria uniqueCards = new SearchCriteria();
         uniqueCards.setUniqueMode("cards");
-        assertEquals(4, collectionDao.searchCollection(OWNER_ONE, uniqueCards).size());
+        assertEquals(4, collectionService.searchCollection(OWNER_ONE, uniqueCards).size());
 
         // "art" mode keeps distinct illustrationIds -> 5 unique artworks
         SearchCriteria uniqueArt = new SearchCriteria();
         uniqueArt.setUniqueMode("art");
-        assertEquals(5, collectionDao.searchCollection(OWNER_ONE, uniqueArt).size());
+        assertEquals(5, collectionService.searchCollection(OWNER_ONE, uniqueArt).size());
 
         // "prints" mode keeps all printings -> 5 printings
         SearchCriteria uniquePrints = new SearchCriteria();
         uniquePrints.setUniqueMode("prints");
-        assertEquals(5, collectionDao.searchCollection(OWNER_ONE, uniquePrints).size());
+        assertEquals(5, collectionService.searchCollection(OWNER_ONE, uniquePrints).size());
     }
 
     /**
-     * Verifies that {@link CollectionDao#searchCollection} filters cards by both positive
+     * Verifies that {@link CollectionService#searchCollection} filters cards by both positive
      * ({@code restricted:vintage}) and negated ({@code NOT banned:commander}) paired format
      * legality {@link SearchFilterTerm} criteria, returning the expected matching cards for
      * each owner.
@@ -331,7 +331,7 @@ class CollectionDaoTest {
                 new SearchFilterTerm("restricted:vintage", false, false)
         ));
 
-        List<Card> vintageRestricted = collectionDao.searchCollection(OWNER_ONE, restrictedVintage);
+        List<Card> vintageRestricted = collectionService.searchCollection(OWNER_ONE, restrictedVintage);
         assertEquals(1, vintageRestricted.size());
         assertEquals("Sol Ring", vintageRestricted.get(0).getCardName());
 
@@ -341,7 +341,7 @@ class CollectionDaoTest {
                 new SearchFilterTerm("banned:commander", true, false)
         ));
 
-        List<Card> commanderNotBanned = collectionDao.searchCollection(OWNER_TWO, notBannedCommander);
+        List<Card> commanderNotBanned = collectionService.searchCollection(OWNER_TWO, notBannedCommander);
         assertEquals(3, commanderNotBanned.size());
         assertEquals("Jace, Wielder of Mysteries", commanderNotBanned.get(0).getCardName());
         assertEquals("Omniscience", commanderNotBanned.get(1).getCardName());
@@ -350,7 +350,7 @@ class CollectionDaoTest {
 
     /**
      * Verifies compound boolean filtering across paired format legality {@link SearchFilterTerm}
-     * criteria in {@link CollectionDao#searchCollection}, confirming both {@code OR}-joined
+     * criteria in {@link CollectionService#searchCollection}, confirming both {@code OR}-joined
      * legality conditions ({@code legal:standard OR restricted:vintage}) and {@code AND}-joined
      * positive/negated legality conditions ({@code legal:commander AND NOT legal:legacy}).
      */
@@ -363,7 +363,7 @@ class CollectionDaoTest {
                 new SearchFilterTerm("restricted:vintage", false, true)
         ));
 
-        List<Card> standardOrRestricted = collectionDao.searchCollection(OWNER_ONE, orCriteria);
+        List<Card> standardOrRestricted = collectionService.searchCollection(OWNER_ONE, orCriteria);
         assertEquals(2, standardOrRestricted.size());
         assertEquals("Island", standardOrRestricted.get(0).getCardName());
         assertEquals("Sol Ring", standardOrRestricted.get(1).getCardName());
@@ -375,7 +375,7 @@ class CollectionDaoTest {
                 new SearchFilterTerm("legal:legacy", true, false)
         ));
 
-        List<Card> commanderButNotLegacy = collectionDao.searchCollection(OWNER_ONE, andNotCriteria);
+        List<Card> commanderButNotLegacy = collectionService.searchCollection(OWNER_ONE, andNotCriteria);
         assertEquals(1, commanderButNotLegacy.size());
         assertEquals("Sol Ring", commanderButNotLegacy.get(0).getCardName());
     }

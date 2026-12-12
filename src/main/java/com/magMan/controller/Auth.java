@@ -111,11 +111,11 @@ public class Auth extends HttpServlet implements PropertiesLoader {
                     return;
                 }
             } catch (IOException e) {
-                logger.error("Error getting or validating the token: " + e.getMessage(), e);
+                logger.error("Error getting or validating the token: {}", e.getMessage(), e);
                 resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Call to Cognito failed, or the token payload was corrupted");
                 return;
             } catch (InterruptedException e) {
-                logger.error("Error getting token from Cognito oauth url " + e.getMessage(), e);
+                logger.error("Error getting token from Cognito oauth url {}", e.getMessage(), e);
                 resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "The runtime thread handling the HTTP client request was cut short.");
                 return;
             }
@@ -138,12 +138,12 @@ public class Auth extends HttpServlet implements PropertiesLoader {
 
         response = client.send(authRequest, HttpResponse.BodyHandlers.ofString());
 
-        logger.debug("Response headers: " + response.headers().toString());
-        logger.debug("Response body: " + response.body().toString());
+        logger.debug("Response headers: {}", response.headers().toString());
+        logger.debug("Response body: {}", response.body().toString());
 
         ObjectMapper mapper = new ObjectMapper();
         TokenResponse tokenResponse = mapper.readValue(response.body().toString(), TokenResponse.class);
-        logger.debug("Id token: " + tokenResponse.getIdToken());
+        logger.debug("Id token: {}", tokenResponse.getIdToken());
 
         return tokenResponse;
 
@@ -184,11 +184,11 @@ public class Auth extends HttpServlet implements PropertiesLoader {
         try {
             publicKey = KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(modulus, exponent));
         } catch (InvalidKeySpecException e) {
-            logger.error("Invalid Key Error " + e.getMessage(), e);
+            logger.error("Invalid Key Error {}", e.getMessage(), e);
             resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Cryptographic key structure mismatch: the key data is invalid or corrupted.");
             return null;
         } catch (NoSuchAlgorithmException e) {
-            logger.error("Algorithm Error " + e.getMessage(), e);
+            logger.error("Algorithm Error {}", e.getMessage(), e);
             resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "System environment error: 'RSA' cryptographic algorithm is unavailable.");
             return null;
         }
@@ -256,11 +256,11 @@ public class Auth extends HttpServlet implements PropertiesLoader {
             File jwksFile = new File("jwks.json");
             FileUtils.copyURLToFile(jwksURL, jwksFile);
             jwks = mapper.readValue(jwksFile, Keys.class);
-            logger.debug("Keys are loaded. Here's e: " + jwks.getKeys().get(0).getE());
+            logger.debug("Keys are loaded. Here's e: {}", jwks.getKeys().get(0).getE());
         } catch (IOException ioException) {
-            logger.error("Cannot load json..." + ioException.getMessage(), ioException);
+            logger.error("Cannot load json: {}", ioException.getMessage(), ioException);
         } catch (Exception e) {
-            logger.error("Error loading json" + e.getMessage(), e);
+            logger.error("Error loading json: {}", e.getMessage(), e);
         }
     }
 }

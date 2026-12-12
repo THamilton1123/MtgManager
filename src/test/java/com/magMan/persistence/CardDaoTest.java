@@ -2,7 +2,9 @@ package com.magMan.persistence;
 
 import com.magMan.entity.Card;
 import com.magMan.entity.Ruling;
+import com.magMan.scryfall.SearchFilterTerm;
 import com.magMan.util.Database;
+import jakarta.persistence.criteria.Predicate;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -282,6 +284,115 @@ class CardDaoTest {
     @Test
     void getByIdNonExistentReturnsNull() {
         assertNull(cardDao.getById(9999));
+    }
+
+    /**
+     * Verifies that {@link GenericDao#findByCriteria} filters {@link Card} entities using
+     * a custom {@link GenericDao.CriteriaSpecification} and sorts the matching results in
+     * descending order by the specified field.
+     */
+    @Test
+    void findByCriteriaWithSortingSuccess() {
+        List<Card> cards = cardDao.findByCriteria(
+                (builder, query, root) -> List.of(
+                        builder.equal(root.get("ownerId"), "test-owner-1")
+                ),
+                "cardName",
+                true
+        );
+
+        assertEquals(4, cards.size());
+        assertEquals("Urza, Lord High Artificer", cards.get(0).getCardName());
+        assertEquals("Sol Ring", cards.get(1).getCardName());
+        assertEquals("Island", cards.get(2).getCardName());
+        assertEquals("Counterspell", cards.get(3).getCardName());
+    }
+
+    /**
+     * Verifies that {@link GenericDao#findPaginated} performs ungrouped server-side pagination
+     * when {@code groupBuilder} is {@code null}, accurately reporting {@code totalCount},
+     * slicing consecutive pages by {@code offset} and {@code limit}, and returning an empty
+     * item list when {@code offset} exceeds {@code totalCount}.
+     */
+    @Test
+    void findPaginatedUngroupedSuccess() {
+        GenericDao.CriteriaSpecification<Card> ownerSpec = (builder, query, root) ->
+                List.of(builder.equal(root.get("ownerId"), "test-owner-1"));
+
+        PaginatedResult<Card> page1 = cardDao.findPaginated(ownerSpec, null, 0, 2, "cardName", false);
+        assertEquals(4L, page1.getTotalCount());
+        assertEquals(2, page1.getItems().size());
+        assertEquals("Counterspell", page1.getItems().get(0).getCardName());
+        assertEquals("Island", page1.getItems().get(1).getCardName());
+
+        PaginatedResult<Card> page2 = cardDao.findPaginated(ownerSpec, null, 2, 2, "cardName", false);
+        assertEquals(4L, page2.getTotalCount());
+        assertEquals(2, page2.getItems().size());
+        assertEquals("Sol Ring", page2.getItems().get(0).getCardName());
+        assertEquals("Urza, Lord High Artificer", page2.getItems().get(1).getCardName());
+
+        PaginatedResult<Card> outOfBounds = cardDao.findPaginated(ownerSpec, null, 10, 2, "cardName", false);
+        assertEquals(4L, outOfBounds.getTotalCount());
+        assertTrue(outOfBounds.getItems().isEmpty());
+    }
+
+    /**
+     * Verifies that {@link GenericDao#findPaginated} performs SQL-grouped deduplicated
+     * pagination when a {@link GenericDao.GroupExpressionBuilder} is supplied, collapsing
+     * duplicate printings sharing the same {@code scryfallOracleId} into a single group
+     * in both {@code totalCount} and the returned page slice.
+     */
+    @Test
+    void findPaginatedGroupedDeduplicationSuccess() {
+        // Insert a second printing of Counterspell sharing the same scryfallOracleId
+        Card duplicatePrinting = new Card("Counterspell", 2, "Instant", 1);
+        duplicatePrinting.setOwnerId("test-owner-1");
+        duplicatePrinting.setScryfallUuid("duplicate-counterspell-uuid");
+        duplicatePrinting.setScryfallOracleId("cc187110-1148-4090-bbb8-e205694a39f5");
+        cardDao.insert(duplicatePrinting);
+
+        GenericDao.CriteriaSpecification<Card> ownerSpec = (builder, query, root) ->
+                List.of(builder.equal(root.get("ownerId"), "test-owner-1"));
+        GenericDao.GroupExpressionBuilder<Card> oracleGroup = (builder, root) ->
+                builder.coalesce(builder.nullif(root.get("scryfallOracleId"), ""), builder.lower(root.get("cardName")));
+
+        PaginatedResult<Card> result = cardDao.findPaginated(ownerSpec, oracleGroup, 0, 10, "cardName", false);
+
+        // 5 total rows exist for test-owner-1, but only 4 distinct Oracle cards
+        assertEquals(4L, result.getTotalCount());
+        assertEquals(4, result.getItems().size());
+        assertEquals("Counterspell", result.getItems().get(0).getCardName());
+        assertEquals("Island", result.getItems().get(1).getCardName());
+        assertEquals("Sol Ring", result.getItems().get(2).getCardName());
+        assertEquals("Urza, Lord High Artificer", result.getItems().get(3).getCardName());
+    }
+
+    /**
+     * Verifies that {@link GenericDao#buildFilterTermPredicates} constructs case-insensitive
+     * {@code AND}/{@code OR} grouped and negated predicates for {@link com.magMan.scryfall.SearchFilterTerm}
+     * lists when executed through {@link GenericDao#findByCriteria}.
+     */
+    @Test
+    void buildFilterTermPredicatesAndOrNegationSuccess() {
+        List<SearchFilterTerm> rarityTerms = List.of(
+                new SearchFilterTerm("mythic", false, false),
+                new SearchFilterTerm("rare", false, true)
+        );
+
+        List<Card> rareOrMythic = cardDao.findByCriteria(
+                (builder, query, root) -> {
+                    List<Predicate> preds = new ArrayList<>();
+                    preds.add(builder.equal(root.get("ownerId"), "test-owner-2"));
+                    preds.addAll(cardDao.buildFilterTermPredicates(builder, root, "cardRarity", rarityTerms, false));
+                    return preds;
+                },
+                "cardName",
+                false
+        );
+
+        assertEquals(2, rareOrMythic.size());
+        assertEquals("Jace, Wielder of Mysteries", rareOrMythic.get(0).getCardName());
+        assertEquals("Omniscience", rareOrMythic.get(1).getCardName());
     }
 
     /**
