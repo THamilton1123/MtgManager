@@ -116,7 +116,7 @@
                     <!-- Row 2: Set (Searchable Dropdown + IS/NOT & AND/OR Chip Builder) -->
                     <div class="form-group">
                         <label for="setCodeDropdownBtn">Set:</label>
-                        <div style="display: flex; align-items: flex-start; gap: 12px;">
+                        <div class="mtg-filter-row">
                             <div class="dropdown" style="flex-shrink: 0;">
                                 <button class="btn btn-default dropdown-toggle mtg-dropdown-wide" type="button" id="setCodeDropdownBtn"
                                         data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
@@ -152,7 +152,7 @@
                     <!-- Row 3: Rarity (IS/NOT & AND/OR Chip Builder) -->
                     <div class="form-group">
                         <label for="rarityDropdownBtn">Rarity:</label>
-                        <div style="display: flex; align-items: flex-start; gap: 12px;">
+                        <div class="mtg-filter-row">
                             <div class="dropdown" style="flex-shrink: 0;">
                                 <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="rarityDropdownBtn"
                                         data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
@@ -188,7 +188,7 @@
                     <!-- Row 5: Supertype (IS/NOT & AND/OR Chip Builder) -->
                     <div class="form-group">
                         <label for="superTypeDropdownBtn">Supertype:</label>
-                        <div style="display: flex; align-items: flex-start; gap: 12px;">
+                        <div class="mtg-filter-row">
                             <div class="dropdown" style="flex-shrink: 0;">
                                 <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="superTypeDropdownBtn"
                                         data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
@@ -215,7 +215,7 @@
                     <!-- Row 6: Type (IS/NOT & AND/OR Chip Builder) -->
                     <div class="form-group">
                         <label for="cardTypeDropdownBtn">Type:</label>
-                        <div style="display: flex; align-items: flex-start; gap: 12px;">
+                        <div class="mtg-filter-row">
                             <div class="dropdown" style="flex-shrink: 0;">
                                 <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="cardTypeDropdownBtn"
                                         data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
@@ -245,7 +245,7 @@
                     <!-- Row 7: Subtype (Searchable Dropdown + IS/NOT & AND/OR Chip Builder) -->
                     <div class="form-group">
                         <label for="subTypeDropdownBtn">Subtype:</label>
-                        <div style="display: flex; align-items: flex-start; gap: 12px;">
+                        <div class="mtg-filter-row">
                             <div class="dropdown" style="flex-shrink: 0;">
                                 <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="subTypeDropdownBtn"
                                         data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
@@ -277,60 +277,62 @@
                     <!-- Row 8: Legality & Format (Side-by-Side Paired Selector + IS/NOT & AND/OR Chip Builder) -->
                     <div class="form-group">
                         <label>Legality &amp; Format:</label>
-                        <div style="display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
-                            <!-- Legality Dropdown -->
-                            <div class="dropdown" style="flex-shrink: 0;">
-                                <button class="btn btn-default dropdown-toggle" type="button" id="legalityStatusDropdownBtn"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span id="legalityStatusBtnLabel">-- Select Legality --</span>
-                                    <span class="caret"></span>
-                                </button>
-                                <ul class="dropdown-menu" aria-labelledby="legalityStatusDropdownBtn"
-                                    style="padding: 6px 10px; min-width: 180px;">
-                                    <c:forEach var="status" items="${legalityStatuses}">
-                                        <li>
-                                            <a href="#"
-                                               data-value="${status.toLowerCase().replace(' ', '_')}"
-                                               data-label="<c:out value='${status}'/>"
-                                               style="padding: 4px 8px;">
-                                                <c:out value="${status}"/>
-                                            </a>
+                        <div class="mtg-legality-wrapper">
+                            <div style="display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+                                <!-- Legality Dropdown -->
+                                <div class="dropdown" style="flex-shrink: 0;">
+                                    <button class="btn btn-default dropdown-toggle" type="button" id="legalityStatusDropdownBtn"
+                                            data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                        <span id="legalityStatusBtnLabel">-- Select Legality --</span>
+                                        <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu" aria-labelledby="legalityStatusDropdownBtn"
+                                        style="padding: 6px 10px; min-width: 180px;">
+                                        <c:forEach var="status" items="${legalityStatuses}">
+                                            <li>
+                                                <a href="#"
+                                                   data-value="${status.toLowerCase().replace(' ', '_')}"
+                                                   data-label="<c:out value='${status}'/>"
+                                                   style="padding: 4px 8px;">
+                                                    <c:out value="${status}"/>
+                                                </a>
+                                            </li>
+                                        </c:forEach>
+                                    </ul>
+                                </div>
+
+                                <!-- Format Dropdown (Searchable) -->
+                                <div class="dropdown" style="flex-shrink: 0;">
+                                    <button class="btn btn-default dropdown-toggle" type="button" id="legalityFormatDropdownBtn"
+                                            data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                        <span id="legalityFormatBtnLabel">-- Select Format --</span>
+                                        <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu multi-select-menu" aria-labelledby="legalityFormatDropdownBtn"
+                                        style="padding: 8px 14px; min-width: 230px; max-height: 280px; overflow-y: auto;">
+                                        <li style="position: sticky; top: 0; background: #fff; z-index: 2; padding-bottom: 6px;">
+                                            <input type="text" id="formatSearchInput" class="form-control input-sm"
+                                                   placeholder="Filter formats...">
                                         </li>
-                                    </c:forEach>
-                                </ul>
+                                        <c:forEach var="fmtEntry" items="${formats}">
+                                            <li class="filterable-option">
+                                                <a href="#"
+                                                   data-value="<c:out value='${fmtEntry.key}'/>"
+                                                   data-label="<c:out value='${fmtEntry.value}'/>"
+                                                   style="padding: 4px 8px;">
+                                                    <c:out value="${fmtEntry.value}"/>
+                                                </a>
+                                            </li>
+                                        </c:forEach>
+                                    </ul>
+                                </div>
                             </div>
 
-                            <!-- Format Dropdown (Searchable) -->
-                            <div class="dropdown" style="flex-shrink: 0;">
-                                <button class="btn btn-default dropdown-toggle" type="button" id="legalityFormatDropdownBtn"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span id="legalityFormatBtnLabel">-- Select Format --</span>
-                                    <span class="caret"></span>
-                                </button>
-                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="legalityFormatDropdownBtn"
-                                    style="padding: 8px 14px; min-width: 230px; max-height: 280px; overflow-y: auto;">
-                                    <li style="position: sticky; top: 0; background: #fff; z-index: 2; padding-bottom: 6px;">
-                                        <input type="text" id="formatSearchInput" class="form-control input-sm"
-                                               placeholder="Filter formats...">
-                                    </li>
-                                    <c:forEach var="fmtEntry" items="${formats}">
-                                        <li class="filterable-option">
-                                            <a href="#"
-                                               data-value="<c:out value='${fmtEntry.key}'/>"
-                                               data-label="<c:out value='${fmtEntry.value}'/>"
-                                               style="padding: 4px 8px;">
-                                                <c:out value="${fmtEntry.value}"/>
-                                            </a>
-                                        </li>
-                                    </c:forEach>
-                                </ul>
-                            </div>
-                        </div>
-
-                        <!-- Active Legality + Format Chips -->
-                        <div id="legalityTermChips" class="type-filter-chip-container"
-                             style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+                            <!-- Active Legality + Format Chips -->
+                            <div id="legalityTermChips" class="type-filter-chip-container"
+                                 style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
                              margin-top: 8px;"></div>
+                        </div>
                     </div>
                 </div>
 

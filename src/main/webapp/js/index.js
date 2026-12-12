@@ -57,6 +57,25 @@ document.addEventListener('DOMContentLoaded', () => {
             selectLegalityPart('format', link.getAttribute('data-value'), link.getAttribute('data-label'));
         });
     });
+
+    // Automatically flip dropdown to dropup only when it won't fit above the viewport bottom
+    $(document).on('show.bs.dropdown', '.mtg-filter-box .dropdown', function () {
+        const $dropdown = $(this);
+        const $menu = $dropdown.find('.dropdown-menu');
+        const btnRect = this.getBoundingClientRect();
+
+        $menu.css({ visibility: 'hidden', display: 'block' });
+        const menuHeight = $menu.outerHeight();
+        $menu.css({ visibility: '', display: '' });
+
+        const topBar = document.querySelector('.mtg-sticky-bar');
+        const topObstacle = topBar ? topBar.getBoundingClientRect().bottom : 0;
+
+        const spaceBelow = window.innerHeight - btnRect.bottom;
+        const spaceAbove = btnRect.top - topObstacle;
+
+        $dropdown.toggleClass('dropup', spaceBelow < menuHeight && spaceAbove > spaceBelow);
+    });
 });
 
 document.querySelectorAll('.multi-select-menu').forEach(menu => {
@@ -139,7 +158,7 @@ function selectLegalityPart(partType, value, label) {
         pendingLegalityPair.formatLabel = label || value;
         document.getElementById('legalityFormatBtnLabel').textContent = pendingLegalityPair.formatLabel;
         // Close the multi-select-menu dropdown manually since click propagation is stopped on it
-        const formatDropdown = document.getElementById('legalityFormatDropdownBtn').closest('.dropdown');
+        const formatDropdown = document.getElementById('legalityFormatDropdownBtn').closest('.dropdown, .dropup');
         if (formatDropdown) {
             formatDropdown.classList.remove('open');
         }

@@ -251,7 +251,7 @@ table.dataTable tbody td {
 .mtg-sticky-bar {
     position: sticky;
     top: 0;
-    z-index: 1020;
+    z-index: 1010;
     border-bottom: 2px solid #8a7038 !important;
 }
 
@@ -292,7 +292,7 @@ table.fixedHeader-locked > thead > tr > th {
 .mtg-sticky-bottom-bar {
     position: sticky;
     bottom: 0;
-    z-index: 1020;
+    z-index: 1010;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -441,4 +441,73 @@ table.dataTable.order-column.hover tbody tr:hover > .sorting_1 {
 
 .card-action-box.remove-box {
     border-color: #5c2b29;
+}
+
+/* Ensure dropdown/dropup menus float above sticky bars */
+.mtg-filter-box .dropdown-menu {
+    z-index: 1030;
+}
+
+/* Desktop & Mobile layout for Dropdown + Filter Chips */
+.mtg-filter-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.mtg-legality-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Extra bottom scroll space so bottom dropdowns can open downward when scrolled */
+#searchForm {
+    padding-bottom: 220px;
+}
+
+@media (max-width: 767px) {
+    .mtg-filter-row {
+        flex-direction: column-reverse;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .mtg-legality-wrapper {
+        flex-direction: column-reverse;
+    }
+
+    .mtg-dropdown-wide,
+    .mtg-dropdown-med {
+        width: 100%;
+    }
+
+    /* Compact 3-row layout for the sticky top control bar on mobile */
+    .mtg-sticky-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        padding: 8px 12px;
+    }
+
+    .mtg-bar-section {
+        gap: 5px;
+    }
+
+    .mtg-bar-section + .mtg-bar-section {
+        border-left: none;
+        border-top: 1px solid #383e48;
+        padding-left: 0;
+        padding-top: 6px;
+    }
+
+    .mtg-bar-label {
+        font-size: 0.9em;
+        margin-right: 2px;
+    }
+
+    .mtg-pill span {
+        padding: 3px 9px;
+        font-size: 0.85em;
+    }
 }
