@@ -53,13 +53,11 @@
             <div class="mtg-bar-section">
                 <span class="mtg-bar-label">Search In:</span>
                 <label class="mtg-pill">
-                    <input type="radio" name="searchTarget" value="collection" checked
-                           onchange="document.getElementById('searchForm').action='searchCard';">
+                    <input type="radio" name="searchTarget" value="collection" checked>
                     <span>My Collection</span>
                 </label>
                 <label class="mtg-pill">
-                    <input type="radio" name="searchTarget" value="scryfall"
-                           onchange="document.getElementById('searchForm').action='searchScryfall';">
+                    <input type="radio" name="searchTarget" value="scryfall">
                     <span>Scryfall</span>
                 </label>
             </div>
@@ -121,8 +119,7 @@
                         <div style="display: flex; align-items: flex-start; gap: 12px;">
                             <div class="dropdown" style="flex-shrink: 0;">
                                 <button class="btn btn-default dropdown-toggle mtg-dropdown-wide" type="button" id="setCodeDropdownBtn"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
-                                        onclick="setTimeout(function(){ document.getElementById('setSearchInput').focus(); }, 50);">
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                     <span>-- Add Set --</span>
                                     <span class="caret"></span>
                                 </button>
@@ -130,17 +127,13 @@
                                     style="padding: 8px 14px; min-width: 280px; max-width: 90vw; max-height: 300px; overflow-y: auto;">
                                     <li style="position: sticky; top: 0; background: #fff; z-index: 2; padding-bottom: 6px;">
                                         <input type="text" id="setSearchInput" class="form-control input-sm"
-                                               placeholder="Filter sets by name or code..."
-                                               oninput="filterDropdownOptions(this)"
-                                               onkeydown="if(event.key === 'Enter'){ event.preventDefault(); }">
+                                               placeholder="Filter sets by name or code...">
                                     </li>
                                     <c:forEach var="set" items="${scryfallSets}">
                                         <li class="filterable-option">
                                             <a href="#" class="type-filter-option" data-group="setCode"
                                                data-value="<c:out value='${set.setCode}'/>"
                                                data-label="<c:out value='${set.setName} (${set.setCode.toUpperCase()})'/>"
-                                               onclick="addTypeFilterChip('setCode', this.getAttribute('data-value'),
-                                                        this.getAttribute('data-label')); return false;"
                                                style="padding: 4px 8px;">
                                                 <c:if test="${not empty set.setIconUri}">
                                                     <img src="${set.setIconUri}" alt="" style="width: 16px; height: 16px; margin: 0 4px 0 0; vertical-align: text-bottom;">
@@ -173,8 +166,6 @@
                                             <a href="#" class="type-filter-option" data-group="rarity"
                                                data-value="${r.toLowerCase()}"
                                                data-label="<c:out value='${r}'/>"
-                                               onclick="addTypeFilterChip('rarity', this.getAttribute('data-value'),
-                                                        this.getAttribute('data-label')); return false;"
                                                style="padding: 4px 8px;">
                                                 <c:out value="${r}"/>
                                             </a>
@@ -209,7 +200,6 @@
                                     <c:forEach var="st" items="${superTypes}">
                                         <li>
                                             <a href="#" class="type-filter-option" data-group="superType" data-value="<c:out value='${st}'/>"
-                                               onclick="addTypeFilterChip('superType', this.getAttribute('data-value')); return false;"
                                                style="padding: 4px 8px;">
                                                 <c:out value="${st}"/>
                                             </a>
@@ -235,14 +225,11 @@
                                 <ul class="dropdown-menu multi-select-menu" aria-labelledby="cardTypeDropdownBtn"
                                     style="padding: 8px 14px; min-width: 240px; max-height: 280px; overflow-y: auto;">
                                     <li style="margin-bottom: 6px;">
-                                        <input type="text" class="form-control input-sm" placeholder="Filter types..."
-                                               oninput="filterDropdownOptions(this)"
-                                               onkeydown="if(event.key === 'Enter'){ event.preventDefault(); }">
+                                        <input type="text" class="form-control input-sm" placeholder="Filter types...">
                                     </li>
                                     <c:forEach var="ct" items="${cardTypes}">
                                         <li class="filterable-option">
                                             <a href="#" class="type-filter-option" data-group="cardType" data-value="<c:out value='${ct}'/>"
-                                               onclick="addTypeFilterChip('cardType', this.getAttribute('data-value')); return false;"
                                                style="padding: 4px 8px;">
                                                 <c:out value="${ct}"/>
                                             </a>
@@ -261,8 +248,7 @@
                         <div style="display: flex; align-items: flex-start; gap: 12px;">
                             <div class="dropdown" style="flex-shrink: 0;">
                                 <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="subTypeDropdownBtn"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
-                                        onclick="setTimeout(function(){ document.getElementById('subTypeSearchInput').focus(); }, 50);">
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                     <span>-- Add Subtype --</span>
                                     <span class="caret"></span>
                                 </button>
@@ -270,15 +256,12 @@
                                     style="padding: 8px 14px; min-width: 260px; max-height: 300px; overflow-y: auto;">
                                     <li style="position: sticky; top: 0; background: #fff; z-index: 2; padding-bottom: 6px;">
                                         <input type="text" id="subTypeSearchInput" class="form-control input-sm"
-                                               placeholder="Search 300+ subtypes..."
-                                               oninput="filterDropdownOptions(this)"
-                                               onkeydown="if(event.key === 'Enter'){ event.preventDefault(); }">
+                                               placeholder="Search 300+ subtypes...">
                                     </li>
                                     <c:forEach var="sub" items="${subTypes}">
                                         <li class="filterable-option">
                                             <a href="#" class="type-filter-option" data-group="subType"
                                                data-value="<c:out value='${sub}'/>"
-                                               onclick="addTypeFilterChip('subType', this.getAttribute('data-value')); return false;"
                                                style="padding: 4px 8px;">
                                                 <c:out value="${sub}"/>
                                             </a>
@@ -309,8 +292,6 @@
                                             <a href="#"
                                                data-value="${status.toLowerCase().replace(' ', '_')}"
                                                data-label="<c:out value='${status}'/>"
-                                               onclick="selectLegalityPart('status', this.getAttribute('data-value'),
-                                                        this.getAttribute('data-label')); return false;"
                                                style="padding: 4px 8px;">
                                                 <c:out value="${status}"/>
                                             </a>
@@ -322,9 +303,7 @@
                             <!-- Format Dropdown (Searchable) -->
                             <div class="dropdown" style="flex-shrink: 0;">
                                 <button class="btn btn-default dropdown-toggle" type="button" id="legalityFormatDropdownBtn"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
-                                        onclick="setTimeout(function()
-                                                { document.getElementById('formatSearchInput').focus(); }, 50);">
+                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                     <span id="legalityFormatBtnLabel">-- Select Format --</span>
                                     <span class="caret"></span>
                                 </button>
@@ -332,17 +311,13 @@
                                     style="padding: 8px 14px; min-width: 230px; max-height: 280px; overflow-y: auto;">
                                     <li style="position: sticky; top: 0; background: #fff; z-index: 2; padding-bottom: 6px;">
                                         <input type="text" id="formatSearchInput" class="form-control input-sm"
-                                               placeholder="Filter formats..."
-                                               oninput="filterDropdownOptions(this)"
-                                               onkeydown="if(event.key === 'Enter'){ event.preventDefault(); }">
+                                               placeholder="Filter formats...">
                                     </li>
                                     <c:forEach var="fmtEntry" items="${formats}">
                                         <li class="filterable-option">
                                             <a href="#"
                                                data-value="<c:out value='${fmtEntry.key}'/>"
                                                data-label="<c:out value='${fmtEntry.value}'/>"
-                                               onclick="selectLegalityPart('format', this.getAttribute('data-value'),
-                                                        this.getAttribute('data-label')); return false;"
                                                style="padding: 4px 8px;">
                                                 <c:out value="${fmtEntry.value}"/>
                                             </a>
@@ -367,213 +342,14 @@
         <!-- Sticky Bottom Submit/Clear Action Bar -->
         <div class="mtg-sticky-bottom-bar">
             <button type="submit" name="submit" value="search" class="btn btn-primary">Search</button>
-            <button type="reset" class="btn btn-warning" onclick="resetSearchForm();">Clear</button>
+            <button type="reset" class="btn btn-warning">Clear</button>
         </div>
     </form>
     </c:otherwise>
     </c:choose>
 </div>
 
-<script>
-    document.querySelectorAll('.multi-select-menu').forEach(menu => {
-        menu.addEventListener('click', e => e.stopPropagation());
-    });
-
-    function filterDropdownOptions(inputEl) {
-        const term = inputEl.value.trim().toLowerCase();
-        inputEl.closest('.dropdown-menu').querySelectorAll('li.filterable-option').forEach(li => {
-            li.style.display = li.textContent.trim().toLowerCase().includes(term) ? '' : 'none';
-        });
-    }
-
-    const typeFilterState = {
-        setCode: [],
-        rarity: [],
-        superType: [],
-        cardType: [],
-        subType: [],
-        legalityTerm: []
-    };
-
-    const defaultJoinByGroup = {
-        setCode: 'OR',
-        rarity: 'OR',
-        superType: 'AND',
-        cardType: 'AND',
-        subType: 'AND',
-        legalityTerm: 'AND'
-    };
-
-    function addTypeFilterChip(group, value, displayLabel) {
-        if (!value || !typeFilterState[group]) return;
-        const exists = typeFilterState[group].some(item => item.value.toLowerCase() === value.toLowerCase());
-        if (exists) return;
-
-        typeFilterState[group].push({
-            value: value,
-            label: displayLabel || value,
-            negated: false,
-            join: defaultJoinByGroup[group] || 'AND'
-        });
-        renderTypeFilterChips(group);
-    }
-
-    const pendingLegalityPair = {
-        statusValue: null,
-        statusLabel: null,
-        formatValue: null,
-        formatLabel: null
-    };
-
-    function resetPendingLegalityPair() {
-        pendingLegalityPair.statusValue = null;
-        pendingLegalityPair.statusLabel = null;
-        pendingLegalityPair.formatValue = null;
-        pendingLegalityPair.formatLabel = null;
-
-        const statusLabelEl = document.getElementById('legalityStatusBtnLabel');
-        const formatLabelEl = document.getElementById('legalityFormatBtnLabel');
-        if (statusLabelEl) statusLabelEl.textContent = '-- Select Legality --';
-        if (formatLabelEl) formatLabelEl.textContent = '-- Select Format --';
-
-        const formatSearch = document.getElementById('formatSearchInput');
-        if (formatSearch) {
-            formatSearch.value = '';
-            filterDropdownOptions(formatSearch);
-        }
-    }
-
-    function selectLegalityPart(partType, value, label) {
-        if (!value) return;
-
-        if (partType === 'status') {
-            pendingLegalityPair.statusValue = value;
-            pendingLegalityPair.statusLabel = label || value;
-            document.getElementById('legalityStatusBtnLabel').textContent = pendingLegalityPair.statusLabel;
-        } else if (partType === 'format') {
-            pendingLegalityPair.formatValue = value;
-            pendingLegalityPair.formatLabel = label || value;
-            document.getElementById('legalityFormatBtnLabel').textContent = pendingLegalityPair.formatLabel;
-            // Close the multi-select-menu dropdown manually since click propagation is stopped on it
-            const formatDropdown = document.getElementById('legalityFormatDropdownBtn').closest('.dropdown');
-            if (formatDropdown) {
-                formatDropdown.classList.remove('open');
-            }
-        }
-
-        if (pendingLegalityPair.statusValue && pendingLegalityPair.formatValue) {
-            const combinedValue = pendingLegalityPair.statusValue + ':' + pendingLegalityPair.formatValue;
-            const combinedLabel = pendingLegalityPair.statusLabel + ' in ' + pendingLegalityPair.formatLabel;
-            addTypeFilterChip('legalityTerm', combinedValue, combinedLabel);
-            resetPendingLegalityPair();
-        }
-    }
-
-    function toggleTypeNegated(group, index) {
-        typeFilterState[group][index].negated = !typeFilterState[group][index].negated;
-        renderTypeFilterChips(group);
-    }
-
-    function toggleTypeJoin(group, index) {
-        const item = typeFilterState[group][index];
-        item.join = (item.join === 'AND') ? 'OR' : 'AND';
-        renderTypeFilterChips(group);
-    }
-
-    function removeTypeFilterChip(group, index) {
-        typeFilterState[group].splice(index, 1);
-        renderTypeFilterChips(group);
-    }
-
-    function createHiddenInput(name, value) {
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = name;
-        input.value = value;
-        return input;
-    }
-
-    function renderTypeFilterChips(group) {
-        const container = document.getElementById(group + 'Chips');
-        container.innerHTML = '';
-
-        const items = typeFilterState[group];
-        items.forEach((item, idx) => {
-            const row = document.createElement('div');
-            row.style.cssText = 'display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;';
-
-            if (idx > 0) {
-                const joinBtn = document.createElement('button');
-                joinBtn.type = 'button';
-                joinBtn.className = 'btn btn-xs ' + (item.join === 'OR' ? 'btn-warning' : 'btn-info');
-                joinBtn.textContent = item.join;
-                joinBtn.title = 'Click to toggle AND / OR';
-                joinBtn.onclick = () => toggleTypeJoin(group, idx);
-                row.appendChild(joinBtn);
-            }
-
-            const chip = document.createElement('span');
-            chip.className = 'label ' + (item.negated ? 'label-danger' : 'label-primary');
-            chip.style.cssText = 'display:inline-flex; align-items:center; gap:6px; padding:4px 8px; font-size:13px;';
-
-            const negBtn = document.createElement('button');
-            negBtn.type = 'button';
-            negBtn.className = 'btn btn-xs btn-default';
-            negBtn.style.cssText = 'padding:0 5px; font-weight:bold;';
-            negBtn.textContent = item.negated ? 'NOT' : 'IS';
-            negBtn.title = 'Click to toggle IS / NOT';
-            negBtn.onclick = () => toggleTypeNegated(group, idx);
-
-            const labelSpan = document.createElement('span');
-            labelSpan.textContent = item.label;
-
-            const removeBtn = document.createElement('button');
-            removeBtn.type = 'button';
-            removeBtn.className = 'close';
-            removeBtn.style.cssText = 'float:none; color:#fff; opacity:0.85; font-size:15px;';
-            removeBtn.innerHTML = '&times;';
-            removeBtn.title = 'Remove';
-            removeBtn.onclick = () => removeTypeFilterChip(group, idx);
-
-            chip.append(
-                negBtn,
-                labelSpan,
-                removeBtn,
-                createHiddenInput(group, item.value),
-                createHiddenInput(group + 'Negated', item.negated ? 'true' : 'false'),
-                createHiddenInput(group + 'Join', idx === 0 ? 'AND' : item.join)
-            );
-
-            row.appendChild(chip);
-            container.appendChild(row);
-        });
-
-        const selectedLower = new Set(items.map(i => i.value.toLowerCase()));
-        document.querySelectorAll('.type-filter-option[data-group="' + group + '"]').forEach(opt => {
-            const isSelected = selectedLower.has(opt.getAttribute('data-value').toLowerCase());
-            opt.style.opacity = isSelected ? '0.45' : '1';
-            opt.style.pointerEvents = isSelected ? 'none' : 'auto';
-        });
-    }
-
-    function resetSearchForm() {
-        setTimeout(() => {
-            document.getElementById('searchForm').action = 'searchCard';
-
-            document.querySelectorAll('.dropdown-menu input[type="text"]').forEach(input => {
-                input.value = '';
-                filterDropdownOptions(input);
-            });
-
-            Object.keys(typeFilterState).forEach(group => {
-                typeFilterState[group] = [];
-                renderTypeFilterChips(group);
-            });
-
-            resetPendingLegalityPair();
-        }, 0);
-    }
-</script>
+<script src="${pageContext.request.contextPath}/js/index.js"></script>
 
 </body>
 </html>
