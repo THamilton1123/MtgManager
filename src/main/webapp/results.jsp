@@ -45,8 +45,7 @@
                 <input type="hidden" name="page" value="1">
                 <label for="topPageSize" style="margin-right: 6px;">Show</label>
                 <select id="topPageSize" name="pageSize" class="form-control input-sm"
-                        onchange="sessionStorage.setItem('resultsScrollY', window.scrollY);
-                        window.location.href='${pagingBaseUrl}&page=1&pageSize=' + this.value">
+                        data-paging-base-url="${pagingBaseUrl}">
                     <option value="10" ${pageSize == 10 ? 'selected' : ''}>10</option>
                     <option value="25" ${pageSize == 25 ? 'selected' : ''}>25</option>
                     <option value="50" ${pageSize == 50 ? 'selected' : ''}>50</option>
@@ -73,7 +72,8 @@
     </c:if>
 
     <div class="table-responsive">
-        <table id="cardTable" class="display table table-hover" cellspacing="0" width="100%">
+        <table id="cardTable" data-server-paginated="${isCollectionPaginated == true ? 'true' : 'false'}"
+               class="display table table-hover" cellspacing="0" width="100%">
             <thead>
             <tr>
                 <c:if test="${searchLocation == 'Your Collection'}">
@@ -156,8 +156,7 @@
                                 <img src="${card.imageUrl}" alt="${card.cardName}" class="card-art-img">
 
                                 <div class="card-actions-col">
-                                    <form action="UpdateCollection" method="post" class="card-action-box"
-                                          onsubmit="return confirm('Add ' + this.quantity.value + ' copy/copies of ' + this.cardName.value + ' to your collection?');">
+                                    <form action="UpdateCollection" method="post" class="card-action-box">
                                         <input type="hidden" name="cardName" value="${card.cardName}">
                                         <input type="hidden" name="cardCmc" value="${card.cardCmc}">
                                         <input type="hidden" name="cardType" value="${card.cardType}">
@@ -186,8 +185,7 @@
                                     </form>
 
                                     <c:if test="${searchLocation == 'Your Collection'}">
-                                        <form action="UpdateCollection" method="post" class="card-action-box remove-box"
-                                              onsubmit="return confirm('Are you sure you want to remove ' + this.quantity.value + ' copy/copies of ' + this.cardName.value + '?');">
+                                        <form action="UpdateCollection" method="post" class="card-action-box remove-box">
                                             <input type="hidden" name="cardId" value="${card.id}">
                                             <input type="hidden" name="cardName" value="${card.cardName}">
                                             <input type="hidden" name="scryfallUuid" value="${card.scryfallUuid}">
@@ -237,8 +235,7 @@
                 <input type="hidden" name="page" value="1">
                 <label for="bottomPageSize" style="margin-right: 6px;">Show</label>
                 <select id="bottomPageSize" name="pageSize" class="form-control input-sm"
-                        onchange="sessionStorage.setItem('resultsScrollY', window.scrollY);
-                        window.location.href='${pagingBaseUrl}&page=1&pageSize=' + this.value">
+                        data-paging-base-url="${pagingBaseUrl}">
                     <option value="10" ${pageSize == 10 ? 'selected' : ''}>10</option>
                     <option value="25" ${pageSize == 25 ? 'selected' : ''}>25</option>
                     <option value="50" ${pageSize == 50 ? 'selected' : ''}>50</option>
@@ -247,8 +244,7 @@
                 <span style="margin-left: 6px;">entries (Page ${currentPage} of ${totalPages})</span>
             </form>
 
-            <button type="button" class="btn btn-primary btn-sm"
-                    onclick="window.scrollTo({ top: 0, behavior: 'smooth' });">
+            <button id="stickyBackToTopBtn" type="button" class="btn btn-primary btn-sm">
                 &uarr; Back to Top
             </button>
 
@@ -270,48 +266,7 @@
     </c:if>
 </div>
 
-<script type="text/javascript" class="init">
-    $(document).ready(function () {
-        const savedScrollY = sessionStorage.getItem('resultsScrollY');
-        if (savedScrollY !== null) {
-            window.scrollTo(0, parseInt(savedScrollY, 10));
-            sessionStorage.removeItem('resultsScrollY');
-        }
-
-        const isServerPaginated = ${isCollectionPaginated == true ? 'true' : 'false'};
-
-        if (isServerPaginated) {
-            $('#cardTable').DataTable({
-                "paging": false,
-                "ordering": false,
-                "info": false,
-                "searching": false,
-                "fixedHeader": true
-            });
-        } else {
-            $('#cardTable').DataTable({
-                "dom": '<"top"lp>rt<"bottom"lp><"clear">',
-                "fixedHeader": true,
-                "initComplete": function () {
-                    const $bottom = $('#cardTable_wrapper .bottom');
-                    $bottom.css({
-                        'position': 'relative',
-                        'display': 'flex',
-                        'align-items': 'center',
-                        'justify-content': 'space-between',
-                        'min-height': '46px'
-                    });
-                    $bottom.append(
-                        '<button type="button" class="btn btn-primary btn-sm" ' +
-                        'style="position: absolute; left: 50%; transform: translateX(-50%);" ' +
-                        'onclick="window.scrollTo({ top: 0, behavior: \'smooth\' });">' +
-                        '&uarr; Back to Top</button>'
-                    );
-                }
-            });
-        }
-    });
-</script>
+<script src="${pageContext.request.contextPath}/js/results.js"></script>
 
 </body>
 </html>
