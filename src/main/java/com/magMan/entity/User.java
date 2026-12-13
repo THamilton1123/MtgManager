@@ -1,8 +1,11 @@
 package com.magMan.entity;
 
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import org.hibernate.annotations.GenericGenerator;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -28,6 +31,10 @@ public class User {
     @Column(name = "email")
     private String email;
 
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @JsonManagedReference
+    private List<Card> cards = new ArrayList<>();
+
     /**
      * Instantiates a new User.
      */
@@ -45,6 +52,26 @@ public class User {
         this.cognitoSub = cognitoSub;
         this.userName = userName;
         this.email = email;
+    }
+
+    /**
+     * Adds a {@link Card} to this user's collection and sets the back-reference.
+     *
+     * @param card the card to add
+     */
+    public void addCard(Card card) {
+        cards.add(card);
+        card.setUser(this);
+    }
+
+    /**
+     * Removes a {@link Card} from this user's collection and clears the back-reference.
+     *
+     * @param card the card to remove
+     */
+    public void removeCard(Card card) {
+        cards.remove(card);
+        card.setUser(null);
     }
 
     public int getId() {
@@ -77,6 +104,14 @@ public class User {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public List<Card> getCards() {
+        return cards;
+    }
+
+    public void setCards(List<Card> cards) {
+        this.cards = cards;
     }
 
     @Override
