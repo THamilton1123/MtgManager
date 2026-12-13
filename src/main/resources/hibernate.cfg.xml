@@ -21,6 +21,7 @@
 
         <mapping class="com.magMan.entity.Card"/>
         <mapping class="com.magMan.entity.Ruling"/>
+        <mapping class="com.magMan.entity.User"/>
 
     </session-factory>
 
