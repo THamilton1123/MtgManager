@@ -1,6 +1,7 @@
 package com.magMan.persistence;
 
 import com.magMan.entity.Card;
+import com.magMan.entity.User;
 import com.magMan.scryfall.SearchCriteria;
 import com.magMan.scryfall.SearchFilterTerm;
 import com.magMan.util.Database;
@@ -19,6 +20,7 @@ class CollectionServiceTest {
 
     private CollectionService collectionService;
     private GenericDao<Card> cardDao;
+    private GenericDao<User> userDao;
 
     /**
      * Initializes fresh {@link CollectionService} and {@link GenericDao} instances for {@link Card}
@@ -28,6 +30,7 @@ class CollectionServiceTest {
     void setUp() {
         collectionService = new CollectionService();
         cardDao = new GenericDao<>(Card.class);
+        userDao = new GenericDao<>(User.class);
         Database.getInstance().runSQL("cleanDB.sql");
     }
 
@@ -249,23 +252,25 @@ class CollectionServiceTest {
      */
     @Test
     void searchCollectionIncludeTogglesSuccess() {
+        User ownerOne = userDao.getById(2);
+
         // Insert an extra token card, a variation card, and a Japanese card for OWNER_ONE
         Card tokenCard = new Card("Construct", null, "Token Artifact Creature - Construct", 1);
-        tokenCard.setOwnerId(OWNER_ONE);
+        tokenCard.setUser(ownerOne);
         tokenCard.setScryfallUuid("token-uuid-1");
         tokenCard.setCardSetType("token");
         tokenCard.setCardLayout("token");
         cardDao.insert(tokenCard);
 
         Card variationCard = new Card("Sol Ring", 1, "Artifact", 1);
-        variationCard.setOwnerId(OWNER_ONE);
+        variationCard.setUser(ownerOne);
         variationCard.setScryfallUuid("variation-uuid-1");
         variationCard.setCardIsVariation(true);
         variationCard.setScryfallOracleId("6ad8011d-3471-4369-9d68-b264cc027487");
         cardDao.insert(variationCard);
 
         Card japaneseCard = new Card("Counterspell", 2, "Instant", 1);
-        japaneseCard.setOwnerId(OWNER_ONE);
+        japaneseCard.setUser(ownerOne);
         japaneseCard.setScryfallUuid("jp-uuid-1");
         japaneseCard.setCardLanguage("ja");
         japaneseCard.setScryfallOracleId("cc187110-1148-4090-bbb8-e205694a39f5");
@@ -293,9 +298,11 @@ class CollectionServiceTest {
      */
     @Test
     void searchCollectionUniqueModesSuccess() {
+        User ownerOne = userDao.getById(2);
+
         // Insert a second printing of Counterspell with the same Oracle ID but different Art/Illustration ID
         Card altArtCounterspell = new Card("Counterspell", 2, "Instant", 2);
-        altArtCounterspell.setOwnerId(OWNER_ONE);
+        altArtCounterspell.setUser(ownerOne);
         altArtCounterspell.setScryfallUuid("alt-art-counterspell-uuid");
         altArtCounterspell.setScryfallOracleId("cc187110-1148-4090-bbb8-e205694a39f5");
         altArtCounterspell.setIllustrationId("different-illustration-uuid");

@@ -1,6 +1,7 @@
 package com.magMan.controller;
 
 import com.magMan.entity.Card;
+import com.magMan.entity.User;
 import com.magMan.persistence.CollectionService;
 import com.magMan.persistence.GenericDao;
 import com.magMan.persistence.PaginatedResult;
@@ -40,8 +41,8 @@ public class SearchCard extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         try {
-            String cardOwnerId = (String) req.getSession().getAttribute("cardOwnerId");
-            if (cardOwnerId == null || cardOwnerId.isEmpty()) {
+            User currentUser = (User) req.getSession().getAttribute("user");
+            if (currentUser == null) {
                 resp.sendRedirect("logIn");
                 return;
             }
@@ -61,8 +62,8 @@ public class SearchCard extends HttpServlet {
                 CollectionService collectionService = new CollectionService();
 
                 int offset = (page - 1) * pageSize;
-                PaginatedResult pageResult = collectionService.searchCollectionPaginated(
-                        cardOwnerId, criteria, offset, pageSize, sortField, sortDir
+                PaginatedResult<Card> pageResult = collectionService.searchCollectionPaginated(
+                        currentUser.getCognitoSub(), criteria, offset, pageSize, sortField, sortDir
                 );
 
                 long totalCount = pageResult.getTotalCount();
@@ -83,7 +84,7 @@ public class SearchCard extends HttpServlet {
             } else if ("update".equals(submitAction)) {
                 GenericDao<Card> cardDao = new GenericDao<>(Card.class);
                 List<Card> updatedCards = cardDao.getByPropertiesEqual(
-                        Map.of("ownerId", cardOwnerId, "scryfallUuid", req.getParameter("searchTerm"))
+                        Map.of("user", currentUser, "scryfallUuid", req.getParameter("searchTerm"))
                 );
                 req.setAttribute(ATTR_CARDS, updatedCards);
                 req.setAttribute("totalCardsCount", (long) updatedCards.size());

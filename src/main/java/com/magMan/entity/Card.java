@@ -1,5 +1,7 @@
 package com.magMan.entity;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import org.hibernate.annotations.GenericGenerator;
 
@@ -14,13 +16,16 @@ import java.util.*;
 @Table(name="cards")
 public class Card {
 
-    //Instance Variables
     @Id
     @GeneratedValue(strategy= GenerationType.AUTO, generator="native")
     @GenericGenerator(name="native",strategy="native")
     private int id;
-    @Column(name="cardOwnerId")
-    private String ownerId;
+
+    @ManyToOne
+    @JoinColumn(name = "user_id", nullable = false)
+    @JsonBackReference
+    private User user;
+
     @Column(name="cardName")
     private String cardName;
     @Column(name="cardCmc")
@@ -53,7 +58,7 @@ public class Card {
     private String scryfallOracleId;
 
     @OneToMany(mappedBy="card", cascade = CascadeType.ALL, orphanRemoval=true, fetch=FetchType.EAGER)
-    @com.fasterxml.jackson.annotation.JsonManagedReference
+    @JsonManagedReference
     private List<Ruling> rulings = new ArrayList<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
@@ -125,22 +130,18 @@ public class Card {
     }
 
     /**
-     * Gets owner id.
+     * Gets user.
      *
-     * @return the owner id
+     * @return the user
      */
-    public String getOwnerId() {
-        return ownerId;
-    }
+    public User getUser() { return user; }
 
     /**
-     * Sets owner id.
+     * Sets user.
      *
-     * @param ownerId the owner id
+     * @param user the user
      */
-    public void setOwnerId(String ownerId) {
-        this.ownerId = ownerId;
-    }
+    public void setUser(User user) { this.user = user; }
 
     /**
      * Gets card name.
@@ -452,7 +453,7 @@ public class Card {
     public String toString() {
         return "Card{" +
                 "id=" + id +
-                ", ownerId='" + ownerId + '\'' +
+                ", userId=" + (user != null ? user.getId() : null) +
                 ", cardName='" + cardName + '\'' +
                 ", cardCmc=" + cardCmc +
                 ", cardType='" + cardType + '\'' +
@@ -482,12 +483,12 @@ public class Card {
         Card other = (Card) o;
         return scryfallUuid != null
                 && Objects.equals(scryfallUuid, other.scryfallUuid)
-                && Objects.equals(ownerId, other.ownerId);
+                && Objects.equals(user, other.user);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(scryfallUuid, ownerId);
+        return Objects.hash(scryfallUuid, user);
     }
 
 }

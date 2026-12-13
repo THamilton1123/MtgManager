@@ -7,6 +7,8 @@ import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.magMan.auth.*;
+import com.magMan.entity.User;
+import com.magMan.persistence.GenericDao;
 import com.magMan.util.PropertiesLoader;
 import org.apache.commons.io.FileUtils;
 import org.apache.logging.log4j.LogManager;
@@ -37,6 +39,8 @@ import java.security.spec.InvalidKeySpecException;
 import java.security.spec.RSAPublicKeySpec;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 
@@ -92,6 +96,8 @@ public class Auth extends HttpServlet implements PropertiesLoader {
         String authCode = req.getParameter("code");
         String userName = null;
         String cardOwnerId = null;
+        String userEmail = null;
+        User currentUser = null;
 
         if (authCode == null) {
             logger.error("Missing authCode in Cognito callback");
@@ -105,6 +111,11 @@ public class Auth extends HttpServlet implements PropertiesLoader {
                 if (jwt != null) {
                     userName = jwt.getClaim("cognito:username").asString();
                     cardOwnerId = jwt.getSubject();
+                    userEmail = jwt.getClaim("email").asString();
+
+                    currentUser = syncUserWithDatabase(cardOwnerId, userName, userEmail);
+
+                    req.getSession().setAttribute("user", currentUser);
                     req.getSession().setAttribute("userName", userName);
                     req.getSession().setAttribute("cardOwnerId", cardOwnerId);
                 } else {
@@ -262,6 +273,53 @@ public class Auth extends HttpServlet implements PropertiesLoader {
         } catch (Exception e) {
             logger.error("Error loading json: {}", e.getMessage(), e);
         }
+    }
+
+    /**
+     * Looks up the authenticated Cognito user in the local database by {@code cognitoSub},
+     * links a seeded placeholder user row if both {@code userName} and {@code email} match,
+     * or inserts a new {@link User} record on first login.
+     *
+     * @param cognitoSub the unique AWS Cognito subject UUID ({@code sub})
+     * @param userName   the AWS Cognito username ({@code cognito:username})
+     * @param email      the user's verified email address
+     * @return the persisted {@link User} entity
+     */
+    private User syncUserWithDatabase(String cognitoSub, String userName, String email) {
+        GenericDao<User> userDao = new GenericDao<>(User.class);
+
+        List<User> usersBySub = userDao.getByPropertyEqual("cognitoSub", cognitoSub);
+        if (!usersBySub.isEmpty()) {
+            User existingUser = usersBySub.get(0);
+            if (email != null && !email.equals(existingUser.getEmail())) {
+                existingUser.setEmail(email);
+                userDao.update(existingUser);
+            }
+            return existingUser;
+        }
+
+        if (userName != null && email != null) {
+            List<User> matchingSeedUsers = userDao.getByPropertiesEqual(
+                    Map.of(
+                            "userName", userName,
+                            "email", email
+                    )
+            );
+            if (!matchingSeedUsers.isEmpty()) {
+                User seedUser = matchingSeedUsers.get(0);
+                if (seedUser.getCognitoSub() != null && seedUser.getCognitoSub().startsWith("test-")) {
+                    seedUser.setCognitoSub(cognitoSub);
+                    userDao.update(seedUser);
+                    return seedUser;
+                }
+            }
+        }
+
+        // 3. First-time Cognito user: insert new User record
+        User newUser = new User(cognitoSub, userName, email);
+        int newId = userDao.insert(newUser);
+        newUser.setId(newId);
+        return newUser;
     }
 }
 
