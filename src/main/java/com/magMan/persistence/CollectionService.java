@@ -142,7 +142,7 @@ public class CollectionService {
     private List<Predicate> buildPredicates(CriteriaBuilder builder, CriteriaQuery<?> query, Root<Card> root,
                                             String ownerId, SearchCriteria criteria) {
         List<Predicate> predicates = new ArrayList<>();
-        predicates.add(builder.equal(root.get("ownerId"), ownerId));
+        predicates.add(builder.equal(root.get("user").get("cognitoSub"), ownerId));
 
         addNamePredicate(builder, root, predicates, criteria);
         predicates.addAll(cardDao.buildFilterTermPredicates(builder, root, "cardSetCode", criteria.getSetCodeTerms(), false));
