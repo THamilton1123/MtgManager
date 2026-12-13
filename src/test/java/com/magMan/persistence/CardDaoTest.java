@@ -2,6 +2,7 @@ package com.magMan.persistence;
 
 import com.magMan.entity.Card;
 import com.magMan.entity.Ruling;
+import com.magMan.entity.User;
 import com.magMan.scryfall.SearchFilterTerm;
 import com.magMan.util.Database;
 import jakarta.persistence.criteria.Predicate;
@@ -20,6 +21,7 @@ class CardDaoTest {
 
     GenericDao<Card> cardDao;
     GenericDao<Ruling> rulingDao;
+    GenericDao<User> userDao;
 
     /**
      * Initializes fresh {@link GenericDao} instances for {@link Card} and {@link Ruling}
@@ -29,6 +31,7 @@ class CardDaoTest {
     void setUp() {
         cardDao = new GenericDao<>(Card.class);
         rulingDao = new GenericDao<>(Ruling.class);
+        userDao = new GenericDao<>(User.class);
         Database database = Database.getInstance();
         database.runSQL("cleanDB.sql");
     }
@@ -68,14 +71,15 @@ class CardDaoTest {
      */
     @Test
     void insertSuccess() {
+        User owner = userDao.getById(2);
         Card cardToInsert = new Card("Static Orb", 3, "Artifact", 1);
         cardToInsert.setScryfallUuid("FakeScryfallUuid");
-        cardToInsert.setOwnerId("FakeOwnerId");
+        cardToInsert.setUser(owner);
         int insertedCardId = cardDao.insert(cardToInsert);
         assertNotEquals(0, insertedCardId);
         Card insertedCard = cardDao.getById(insertedCardId);
         assertEquals("Static Orb", insertedCard.getCardName());
-        assertEquals("FakeOwnerId", insertedCard.getOwnerId());
+        assertEquals(owner, insertedCard.getUser());
         assertEquals(cardToInsert, insertedCard);
     }
 
@@ -155,7 +159,7 @@ class CardDaoTest {
         Card counterspell = cardDao.getById(1);
         List<Card> cards = cardDao.getByPropertiesEqual(
                 Map.of(
-                        "ownerId", counterspell.getOwnerId(),
+                        "user", counterspell.getUser(),
                         "scryfallUuid", counterspell.getScryfallUuid()
                 )
         );
@@ -174,7 +178,7 @@ class CardDaoTest {
         Card solRing = cardDao.getById(2);
         List<Card> cards = cardDao.getByPropertiesEqualAndLike(
                 Map.of(
-                        "ownerId", solRing.getOwnerId(),
+                        "user", solRing.getUser(),
                         "scryfallUuid", solRing.getScryfallUuid()
                 ),
                 Map.of("cardName", "in")
@@ -190,10 +194,11 @@ class CardDaoTest {
      */
     @Test
     void getByPropertiesEqualCrossUserIsolationSuccess() {
-        Card counterspell = cardDao.getById(1); // owned by test-owner-1
+        Card counterspell = cardDao.getById(1);
+        User mishra = userDao.getById(3);
         List<Card> otherUserCards = cardDao.getByPropertiesEqual(
                 Map.of(
-                        "ownerId", "test-owner-2",
+                        "user", mishra,
                         "scryfallUuid", counterspell.getScryfallUuid()
                 )
         );
@@ -210,7 +215,7 @@ class CardDaoTest {
     void insertAndRetrieveWithLegalitiesSuccess() {
         Card cardToInsert = new Card("Lightning Bolt", 1, "Instant", 4);
         cardToInsert.setScryfallUuid("bolt-test-uuid");
-        cardToInsert.setOwnerId("test-owner-1");
+        cardToInsert.setUser(userDao.getById(2));
         cardToInsert.setLegalities(Map.of(
                 "commander", "legal",
                 "modern", "legal",
@@ -258,7 +263,7 @@ class CardDaoTest {
     void insertWithRulingsCascadeSuccess() {
         Card cardWithRuling = new Card("Blood Moon", 3, "Enchantment", 1);
         cardWithRuling.setScryfallUuid("blood-moon-uuid");
-        cardWithRuling.setOwnerId("test-owner-1");
+        cardWithRuling.setUser(userDao.getById(2));
 
         LocalDate expectedDate = LocalDate.of(2020, 8, 7);
         Ruling ruling = new Ruling(
@@ -295,7 +300,7 @@ class CardDaoTest {
     void findByCriteriaWithSortingSuccess() {
         List<Card> cards = cardDao.findByCriteria(
                 (builder, query, root) -> List.of(
-                        builder.equal(root.get("ownerId"), "test-owner-1")
+                        builder.equal(root.get("user").get("cognitoSub"), "test-owner-1")
                 ),
                 "cardName",
                 true
@@ -317,7 +322,7 @@ class CardDaoTest {
     @Test
     void findPaginatedUngroupedSuccess() {
         GenericDao.CriteriaSpecification<Card> ownerSpec = (builder, query, root) ->
-                List.of(builder.equal(root.get("ownerId"), "test-owner-1"));
+                List.of(builder.equal(root.get("user").get("cognitoSub"), "test-owner-1"));
 
         PaginatedResult<Card> page1 = cardDao.findPaginated(ownerSpec, null, 0, 2, "cardName", false);
         assertEquals(4L, page1.getTotalCount());
@@ -346,13 +351,13 @@ class CardDaoTest {
     void findPaginatedGroupedDeduplicationSuccess() {
         // Insert a second printing of Counterspell sharing the same scryfallOracleId
         Card duplicatePrinting = new Card("Counterspell", 2, "Instant", 1);
-        duplicatePrinting.setOwnerId("test-owner-1");
+        duplicatePrinting.setUser(userDao.getById(2));
         duplicatePrinting.setScryfallUuid("duplicate-counterspell-uuid");
         duplicatePrinting.setScryfallOracleId("cc187110-1148-4090-bbb8-e205694a39f5");
         cardDao.insert(duplicatePrinting);
 
         GenericDao.CriteriaSpecification<Card> ownerSpec = (builder, query, root) ->
-                List.of(builder.equal(root.get("ownerId"), "test-owner-1"));
+                List.of(builder.equal(root.get("user").get("cognitoSub"), "test-owner-1"));
         GenericDao.GroupExpressionBuilder<Card> oracleGroup = (builder, root) ->
                 builder.coalesce(builder.nullif(root.get("scryfallOracleId"), ""), builder.lower(root.get("cardName")));
 
@@ -382,7 +387,7 @@ class CardDaoTest {
         List<Card> rareOrMythic = cardDao.findByCriteria(
                 (builder, query, root) -> {
                     List<Predicate> preds = new ArrayList<>();
-                    preds.add(builder.equal(root.get("ownerId"), "test-owner-2"));
+                    preds.add(builder.equal(root.get("user").get("cognitoSub"), "test-owner-2"));
                     preds.addAll(cardDao.buildFilterTermPredicates(builder, root, "cardRarity", rarityTerms, false));
                     return preds;
                 },
