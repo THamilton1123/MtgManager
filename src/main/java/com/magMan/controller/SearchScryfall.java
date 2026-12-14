@@ -57,13 +57,6 @@ public class SearchScryfall extends HttpServlet {
             }
             dataArrayNode = scryfallDao.searchScryfall(criteria);
 
-        } else if ("searchByUuid".equals(submitAction)) {
-            String uuid = req.getParameter("scryfallUuid");
-            if (uuid == null ||  uuid.trim().isEmpty()) {
-                resp.sendRedirect("index.jsp");
-                return;
-            }
-            dataArrayNode = scryfallDao.getPrintingByUuid(uuid);
         }
 
         List<Printing> returnedPrintings = convertDataNodeToPrintingList(dataArrayNode);
