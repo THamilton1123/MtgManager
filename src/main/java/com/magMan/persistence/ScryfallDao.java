@@ -99,20 +99,47 @@ public class ScryfallDao implements PropertiesLoader {
 
         List<String> terms = new ArrayList<>();
 
-        // 1. Card Name (supports exact or partial)
-        if (isPresent(criteria.getName())) {
-            if (criteria.isExactName()) {
-                terms.add("!\"" + escapeQuotes(criteria.getName()) + "\"");
-            } else {
-                terms.add(criteria.getName().trim());
-            }
-        }
-
-        // 2. Set & Rarity (IS/NOT & AND/OR -> s: and r: in Scryfall)
+        appendNameTerm(terms, criteria);
         appendPrefixedFilterTerms(terms, "s", criteria.getSetCodeTerms());
         appendPrefixedFilterTerms(terms, "r", criteria.getRarityTerms());
+        appendTextAndMetadataTerms(terms, criteria);
+        appendTypeTerms(terms, criteria);
+        appendLegalityFilterTerms(terms, criteria.getLegalityTerms());
+        appendManaAndColorTerms(terms, criteria);
+        appendStatTerms(terms, criteria);
 
-        // 3. Oracle Text, Flavor Text, Artist, Language
+        if (!terms.isEmpty()) {
+            terms.add("not:digital");
+        }
+
+        return String.join(" ", terms);
+    }
+
+    /**
+     * Appends an exact or partial card name search term to {@code terms} when present.
+     *
+     * @param terms    the mutable list of Scryfall query tokens to append to
+     * @param criteria the {@link SearchCriteria} containing the card name filter
+     */
+    private void appendNameTerm(List<String> terms, SearchCriteria criteria) {
+        if (!isPresent(criteria.getName())) {
+            return;
+        }
+        if (criteria.isExactName()) {
+            terms.add("!\"" + escapeQuotes(criteria.getName()) + "\"");
+        } else {
+            terms.add(criteria.getName().trim());
+        }
+    }
+
+    /**
+     * Appends Oracle rules text ({@code fo:}), flavor text ({@code ft:}), artist ({@code a:}),
+     * and language ({@code lang:}) query terms to {@code terms} when present.
+     *
+     * @param terms    the mutable list of Scryfall query tokens to append to
+     * @param criteria the {@link SearchCriteria} containing text and metadata filters
+     */
+    private void appendTextAndMetadataTerms(List<String> terms, SearchCriteria criteria) {
         if (isPresent(criteria.getOracleText())) {
             terms.add("fo:\"" + escapeQuotes(criteria.getOracleText()) + "\"");
         }
@@ -125,82 +152,92 @@ public class ScryfallDao implements PropertiesLoader {
         if (isPresent(criteria.getLanguage())) {
             terms.add("lang:" + criteria.getLanguage().trim().toLowerCase());
         }
+    }
 
-        // 4. Supertype, Type, and Subtype (IS/NOT & AND/OR -> t: in Scryfall)
+    /**
+     * Appends supertype, card type, and subtype query tokens ({@code t:}) to {@code terms}.
+     *
+     * @param terms    the mutable list of Scryfall query tokens to append to
+     * @param criteria the {@link SearchCriteria} containing type filter term lists
+     */
+    private void appendTypeTerms(List<String> terms, SearchCriteria criteria) {
         appendPrefixedFilterTerms(terms, "t", criteria.getSuperTypeTerms());
         appendPrefixedFilterTerms(terms, "t", criteria.getCardTypeTerms());
         appendPrefixedFilterTerms(terms, "t", criteria.getSubTypeTerms());
+    }
 
-        // 5. Format & Legality (IS/NOT & AND/OR -> legal:, banned:, restricted:, -legal:)
-        appendLegalityFilterTerms(terms, criteria.getLegalityTerms());
-
-        // 6. Mana Cost & Colors
+    /**
+     * Appends mana cost ({@code m:} or {@code -has:manacost}), card color ({@code c}),
+     * and color identity ({@code identity}) query tokens to {@code terms}.
+     *
+     * @param terms    the mutable list of Scryfall query tokens to append to
+     * @param criteria the {@link SearchCriteria} containing mana and color filters
+     */
+    private void appendManaAndColorTerms(List<String> terms, SearchCriteria criteria) {
         if (criteria.isNoManaCost()) {
             terms.add("-has:manacost");
         } else if (isPresent(criteria.getManaCost())) {
             terms.add("m:" + criteria.getManaCost().trim());
         }
 
-        if (criteria.getColors() != null && !criteria.getColors().isEmpty()) {
-            String colorStr = String.join("", criteria.getColors()).toUpperCase();
-            String searchType = isPresent(criteria.getColorSearchType())
-                    ? criteria.getColorSearchType().trim().toLowerCase()
-                    : "include";
+        appendColorCriteria(terms, criteria.getColors(), criteria.getColorSearchType(), "c", "include");
+        appendColorCriteria(terms, criteria.getColorIdentity(), criteria.getColorIdentitySearchType(), "identity", "within");
+    }
 
-            switch (searchType) {
-                case "exactly":
-                    terms.add("c=" + colorStr);
-                    break;
-                case "exclude":
-                    terms.add("-c:" + colorStr);
-                    break;
-                case "within":
-                    terms.add("c<=" + colorStr);
-                    break;
-                case "include":
-                default:
-                    terms.add("c:" + colorStr);
-                    break;
-            }
+    /**
+     * Formats a color or color-identity constraint list using the requested comparison mode
+     * ({@code exactly}, {@code exclude}, {@code within}, or {@code include}) and appends it to {@code terms}.
+     *
+     * @param terms         the mutable list of Scryfall query tokens to append to
+     * @param colors        the selected mana color codes (e.g., {@code "W"}, {@code "U"}, {@code "B"}, {@code "R"}, {@code "G"})
+     * @param rawSearchType the requested comparison mode; defaults to {@code defaultMode} if blank
+     * @param fieldPrefix   the Scryfall field prefix ({@code "c"} or {@code "identity"})
+     * @param defaultMode   the fallback comparison mode when {@code rawSearchType} is null or blank
+     */
+    private void appendColorCriteria(List<String> terms,
+                                     List<String> colors,
+                                     String rawSearchType,
+                                     String fieldPrefix,
+                                     String defaultMode) {
+        if (colors == null || colors.isEmpty()) {
+            return;
         }
 
-        if (criteria.getColorIdentity() != null && !criteria.getColorIdentity().isEmpty()) {
-            String identityStr = String.join("", criteria.getColorIdentity()).toUpperCase();
-            String idSearchType = isPresent(criteria.getColorIdentitySearchType())
-                    ? criteria.getColorIdentitySearchType().trim().toLowerCase()
-                    : "within";
+        String colorStr = String.join("", colors).toUpperCase();
+        String searchType = isPresent(rawSearchType)
+                ? rawSearchType.trim().toLowerCase()
+                : defaultMode;
 
-            switch (idSearchType) {
-                case "exactly":
-                    terms.add("identity=" + identityStr);
-                    break;
-                case "include":
-                    terms.add("identity:" + identityStr);
-                    break;
-                case "exclude":
-                    terms.add("-identity:" + identityStr);
-                    break;
-                case "within":
-                default:
-                    terms.add("identity<=" + identityStr);
-                    break;
-            }
+        switch (searchType) {
+            case "exactly":
+                terms.add(fieldPrefix + "=" + colorStr);
+                break;
+            case "exclude":
+                terms.add("-" + fieldPrefix + ":" + colorStr);
+                break;
+            case "within":
+                terms.add(fieldPrefix + "<=" + colorStr);
+                break;
+            case "include":
+            default:
+                terms.add(fieldPrefix + ":" + colorStr);
+                break;
         }
+    }
 
-        // 7. Stats: CMC (Integer) and Power/Toughness/Loyalty (String)
+    /**
+     * Appends numeric card statistic terms (CMC, power, toughness, and loyalty) to {@code terms}.
+     *
+     * @param terms    the mutable list of Scryfall query tokens to append to
+     * @param criteria the {@link SearchCriteria} containing numeric stat values and operators
+     */
+    private void appendStatTerms(List<String> terms, SearchCriteria criteria) {
         if (criteria.getCmc() != null) {
             appendStatTerm(terms, "cmc", criteria.getCmcOperator(), String.valueOf(criteria.getCmc()));
         }
         appendStatTerm(terms, "pow", criteria.getPowerOperator(), criteria.getPower());
         appendStatTerm(terms, "tou", criteria.getToughnessOperator(), criteria.getToughness());
         appendStatTerm(terms, "loy", criteria.getLoyaltyOperator(), criteria.getLoyalty());
-
-        // 8. Exclude digital-only cards unless explicitly searching a digital set
-        if (!terms.isEmpty()) {
-            terms.add("not:digital");
-        }
-
-        return String.join(" ", terms);
     }
 
     /**
@@ -221,42 +258,51 @@ public class ScryfallDao implements PropertiesLoader {
         try {
             while (nextUrl != null) {
                 enforceRateLimit();
-                WebTarget currentTarget = client.target(nextUrl);
-                Response response = currentTarget.request(MediaType.APPLICATION_JSON)
+                Response response = client.target(nextUrl)
+                        .request(MediaType.APPLICATION_JSON)
                         .header("User-Agent", SCRY_HEADER_USER_AGENT)
                         .get();
 
-                if (response.getStatus() == 200) {
-                    String body = response.readEntity(String.class);
-                    JsonNode rootNode = mapper.readTree(body);
-                    String objectType = rootNode.path("object").asText();
-
-                    if ("list".equals(objectType)) {
-                        JsonNode dataArrayNode = rootNode.get("data");
-                        if (dataArrayNode != null && dataArrayNode.isArray()) {
-                            combinedData.addAll((ArrayNode) dataArrayNode);
-                        }
-
-                        if (rootNode.path("has_more").asBoolean(false) && rootNode.hasNonNull("next_page")) {
-                            nextUrl = rootNode.get("next_page").asText();
-                        } else {
-                            nextUrl = null;
-                        }
-                    } else if ("card".equals(objectType)) {
-                        combinedData.add(rootNode);
-                        nextUrl = null;
-                    } else {
-                        nextUrl = null;
-                    }
-                } else {
-                    nextUrl = null;
+                if (response.getStatus() != 200) {
+                    break;
                 }
+
+                JsonNode rootNode = mapper.readTree(response.readEntity(String.class));
+                nextUrl = processResponsePage(rootNode, combinedData);
             }
         } catch (Exception e) {
             logger.error("Failed to retrieve or parse data from Scryfall: {}", e.getMessage(), e);
         }
 
         return combinedData.isEmpty() ? null : combinedData;
+    }
+
+    /**
+     * Extracts items from a parsed Scryfall JSON response node into {@code combinedData}
+     * and returns the next pagination URL if additional pages remain.
+     *
+     * @param rootNode     the parsed root {@link JsonNode} returned by Scryfall
+     * @param combinedData the accumulating {@link ArrayNode} of card or set items
+     * @return the {@code next_page} URL string if more pages exist, or {@code null} when pagination is complete
+     */
+    private String processResponsePage(JsonNode rootNode, ArrayNode combinedData) {
+        String objectType = rootNode.path("object").asText();
+
+        if ("list".equals(objectType)) {
+            JsonNode dataArrayNode = rootNode.get("data");
+            if (dataArrayNode != null && dataArrayNode.isArray()) {
+                combinedData.addAll((ArrayNode) dataArrayNode);
+            }
+            boolean hasMore = rootNode.path("has_more").asBoolean(false);
+            return (hasMore && rootNode.hasNonNull("next_page"))
+                    ? rootNode.get("next_page").asText()
+                    : null;
+        }
+
+        if ("card".equals(objectType)) {
+            combinedData.add(rootNode);
+        }
+        return null;
     }
 
     /**
@@ -446,20 +492,20 @@ public class ScryfallDao implements PropertiesLoader {
     }
 
     /**
-     * Fetches a single card printing from Scryfall's {@code /cards/{id}} endpoint using its
-     * unique Scryfall UUID. Returns {@code null} if the provided UUID is {@code null} or blank.
+     * Appends a numeric or stat comparison term (such as {@code cmc=3}, {@code pow>=4},
+     * {@code tou<=2}, or {@code loy=5}) to {@code terms} when {@code value} is present,
+     * defaulting the comparison operator to {@code "="} if null or blank.
      *
-     * @param uuid the Scryfall UUID of the specific card printing to retrieve
-     * @return a Jackson {@link JsonNode} array containing the matching card JSON object,
-     *         or {@code null} if {@code uuid} is null/blank or the card could not be retrieved
+     * @param terms    the mutable list of Scryfall query tokens to append to
+     * @param prefix   the Scryfall stat field prefix (e.g., {@code "cmc"}, {@code "pow"}, {@code "tou"}, or {@code "loy"})
+     * @param operator the comparison operator ({@code "="}, {@code "<"}, {@code "<="}, {@code ">"}, or {@code ">="}); defaults to {@code "="}
+     * @param value    the target stat value to compare against; ignored if null or blank
      */
-    public JsonNode getPrintingByUuid(String uuid) {
-        if (uuid == null || uuid.trim().isEmpty()) {
-            return null;
+    private void appendStatTerm(List<String> terms, String prefix, String operator, String value) {
+        if (isPresent(value)) {
+            String op = isPresent(operator) ? operator.trim() : "=";
+            terms.add(prefix + op + value.trim());
         }
-        Client client = ClientBuilder.newClient();
-        WebTarget target = client.target(SCRY_CARDS_URI + uuid.trim());
-        return executeAndExtractDataNode(target);
     }
 
     /**
@@ -484,48 +530,11 @@ public class ScryfallDao implements PropertiesLoader {
             if (term == null || !isPresent(term.getValue())) {
                 continue;
             }
-
-            String cleaned = term.getValue().trim().toLowerCase();
-            String formattedValue = cleaned.contains(" ")
-                    ? "\"" + escapeQuotes(cleaned) + "\""
-                    : cleaned;
-            String token = (term.isNegated() ? "-" : "") + prefix + ":" + formattedValue;
-
-            if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
-                andGroups.add(currentOrGroup);
-                currentOrGroup = new ArrayList<>();
-            }
-            currentOrGroup.add(token);
+            String token = formatPrefixedToken(prefix, term);
+            currentOrGroup = addTokenToGroup(andGroups, currentOrGroup, token, term.isJoinWithOr());
         }
 
-        if (!currentOrGroup.isEmpty()) {
-            andGroups.add(currentOrGroup);
-        }
-
-        for (List<String> orGroup : andGroups) {
-            if (orGroup.size() == 1) {
-                terms.add(orGroup.get(0));
-            } else {
-                terms.add("(" + String.join(" OR ", orGroup) + ")");
-            }
-        }
-    }
-
-    /**
-     * Appends a numeric or stat comparison term (such as {@code cmc=3}, {@code pow>=4},
-     * {@code tou<=2}, or {@code loy=5}) to {@code terms} when {@code value} is present,
-     * defaulting the comparison operator to {@code "="} if null or blank.
-     *
-     * @param terms    the mutable list of Scryfall query tokens to append to
-     * @param prefix   the Scryfall stat field prefix (e.g., {@code "cmc"}, {@code "pow"}, {@code "tou"}, or {@code "loy"})
-     * @param operator the comparison operator ({@code "="}, {@code "<"}, {@code "<="}, {@code ">"}, or {@code ">="}); defaults to {@code "="}
-     * @param value    the target stat value to compare against; ignored if null or blank
-     */
-    private void appendStatTerm(List<String> terms, String prefix, String operator, String value) {
-        if (isPresent(value)) {
-            String op = isPresent(operator) ? operator.trim() : "=";
-            terms.add(prefix + op + value.trim());
-        }
+        appendGroupedTokens(terms, andGroups, currentOrGroup);
     }
 
     /**
@@ -548,33 +557,94 @@ public class ScryfallDao implements PropertiesLoader {
         List<String> currentOrGroup = new ArrayList<>();
 
         for (SearchFilterTerm term : filterTerms) {
-            if (term == null || !isPresent(term.getValue())) {
+            String token = formatLegalityToken(term);
+            if (token == null) {
                 continue;
             }
-
-            String[] parts = term.getValue().trim().toLowerCase().split(":", 2);
-            if (parts.length != 2 || !isPresent(parts[0]) || !isPresent(parts[1])) {
-                continue;
-            }
-
-            String status = parts[0].trim().replace(' ', '_');
-            String format = parts[1].trim();
-            boolean isNegated = term.isNegated();
-
-            if ("not_legal".equals(status)) {
-                status = "legal";
-                isNegated = !isNegated;
-            }
-
-            String token = (isNegated ? "-" : "") + status + ":" + format;
-
-            if (!currentOrGroup.isEmpty() && !term.isJoinWithOr()) {
-                andGroups.add(currentOrGroup);
-                currentOrGroup = new ArrayList<>();
-            }
-            currentOrGroup.add(token);
+            currentOrGroup = addTokenToGroup(andGroups, currentOrGroup, token, term.isJoinWithOr());
         }
 
+        appendGroupedTokens(terms, andGroups, currentOrGroup);
+    }
+
+    /**
+     * Formats a single {@link SearchFilterTerm} into a {@code prefix:value} Scryfall token,
+     * quoting multi-word values and prepending {@code -} if negated.
+     *
+     * @param prefix the Scryfall field prefix
+     * @param term   the validated filter term
+     * @return the formatted Scryfall query token
+     */
+    private String formatPrefixedToken(String prefix, SearchFilterTerm term) {
+        String cleaned = term.getValue().trim().toLowerCase();
+        String formattedValue = cleaned.contains(" ")
+                ? "\"" + escapeQuotes(cleaned) + "\""
+                : cleaned;
+        return (term.isNegated() ? "-" : "") + prefix + ":" + formattedValue;
+    }
+
+    /**
+     * Parses and formats a single paired {@code status:format} {@link SearchFilterTerm} into
+     * a Scryfall legality token, or returns {@code null} if the term is null, blank, or malformed.
+     *
+     * @param term the legality filter term to parse
+     * @return the formatted Scryfall legality token, or {@code null} if invalid
+     */
+    private String formatLegalityToken(SearchFilterTerm term) {
+        if (term == null || !isPresent(term.getValue())) {
+            return null;
+        }
+
+        String[] parts = term.getValue().trim().toLowerCase().split(":", 2);
+        if (parts.length != 2 || !isPresent(parts[0]) || !isPresent(parts[1])) {
+            return null;
+        }
+
+        String status = parts[0].trim().replace(' ', '_');
+        String format = parts[1].trim();
+        boolean isNegated = term.isNegated();
+
+        if ("not_legal".equals(status)) {
+            status = "legal";
+            isNegated = !isNegated;
+        }
+
+        return (isNegated ? "-" : "") + status + ":" + format;
+    }
+
+    /**
+     * Adds a formatted token to the active {@code OR} group, starting a new {@code AND}-separated
+     * group whenever {@code joinWithOr} is {@code false}.
+     *
+     * @param andGroups      the list of completed {@code OR} groups
+     * @param currentOrGroup the active {@code OR} group being accumulated
+     * @param token          the formatted Scryfall query token to add
+     * @param joinWithOr     {@code true} to join with the previous term via {@code OR}; {@code false} for {@code AND}
+     * @return the active {@code OR} group after adding {@code token}
+     */
+    private List<String> addTokenToGroup(List<List<String>> andGroups,
+                                         List<String> currentOrGroup,
+                                         String token,
+                                         boolean joinWithOr) {
+        if (!currentOrGroup.isEmpty() && !joinWithOr) {
+            andGroups.add(currentOrGroup);
+            currentOrGroup = new ArrayList<>();
+        }
+        currentOrGroup.add(token);
+        return currentOrGroup;
+    }
+
+    /**
+     * Finalizes any remaining {@code OR} group and appends all groups to {@code terms},
+     * wrapping multi-item {@code OR} groups in parentheses.
+     *
+     * @param terms          the mutable list of top-level Scryfall query tokens
+     * @param andGroups      the list of accumulated {@code OR} groups
+     * @param currentOrGroup the trailing {@code OR} group to flush
+     */
+    private void appendGroupedTokens(List<String> terms,
+                                     List<List<String>> andGroups,
+                                     List<String> currentOrGroup) {
         if (!currentOrGroup.isEmpty()) {
             andGroups.add(currentOrGroup);
         }
