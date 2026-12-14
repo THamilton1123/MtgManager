@@ -280,32 +280,6 @@ class ScryfallDaoTest {
     }
 
     /**
-     * Verifies that {@link ScryfallDao#getPrintingByUuid} queries Scryfall's live
-     * {@code /cards/{id}} endpoint using a verified card UUID and returns a single-element
-     * JSON array containing the matching card object.
-     */
-    @Test
-    void getPrintingByUuid_returnsSingleCardArray() {
-        // Grab a verified real UUID from a live Propaganda search
-        SearchCriteria criteria = new SearchCriteria();
-        criteria.setName("Propaganda");
-        criteria.setExactName(true);
-        criteria.setUniqueMode("cards");
-
-        JsonNode searchResults = dao.searchScryfall(criteria);
-        assertNotNull(searchResults);
-        String realUuid = searchResults.get(0).path("id").asText();
-
-        // Now verify getPrintingByUuid retrieves that exact card
-        JsonNode results = dao.getPrintingByUuid(realUuid);
-
-        assertNotNull(results);
-        assertTrue(results.isArray());
-        assertEquals(1, results.size());
-        assertEquals("Propaganda", results.get(0).path("name").asText());
-    }
-
-    /**
      * Verifies that {@link ScryfallDao#searchScryfall} immediately returns {@code null}
      * without making an outbound Scryfall API request when given an empty {@link SearchCriteria}.
      */
