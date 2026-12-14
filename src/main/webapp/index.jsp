@@ -126,33 +126,15 @@
                     </div>
 
                     <!-- Row 3: Rarity (IS/NOT & AND/OR Chip Builder) -->
-                    <div class="form-group">
-                        <label for="rarityDropdownBtn">Rarity:</label>
-                        <div class="mtg-filter-row">
-                            <div class="dropdown" style="flex-shrink: 0;">
-                                <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="rarityDropdownBtn"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span>-- Add Rarity --</span>
-                                    <span class="caret"></span>
-                                </button>
-                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="rarityDropdownBtn"
-                                    style="padding: 8px 14px; min-width: 220px;">
-                                    <c:forEach var="r" items="${rarities}">
-                                        <li>
-                                            <a href="#" class="type-filter-option" data-group="rarity"
-                                               data-value="${r.toLowerCase()}"
-                                               data-label="<c:out value='${r}'/>"
-                                               style="padding: 4px 8px;">
-                                                <c:out value="${r}"/>
-                                            </a>
-                                        </li>
-                                    </c:forEach>
-                                </ul>
-                            </div>
-                            <div id="rarityChips" class="type-filter-chip-container"
-                                 style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;"></div>
-                        </div>
-                    </div>
+                    <c:import url="/filterDropdown.jsp">
+                        <c:param name="label" value="Rarity" />
+                        <c:param name="group" value="rarity" />
+                        <c:param name="buttonText" value="-- Add Rarity --" />
+                        <c:param name="itemsAttr" value="rarities" />
+                        <c:param name="lowercaseValue" value="true" />
+                        <c:param name="includeDataLabel" value="true" />
+                        <c:param name="menuStyle" value="padding: 8px 14px; min-width: 220px;" />
+                    </c:import>
 
                     <!-- Row 4: Rules (Oracle) Text -->
                     <div class="form-group">
@@ -162,93 +144,35 @@
                     </div>
 
                     <!-- Row 5: Supertype (IS/NOT & AND/OR Chip Builder) -->
-                    <div class="form-group">
-                        <label for="superTypeDropdownBtn">Supertype:</label>
-                        <div class="mtg-filter-row">
-                            <div class="dropdown" style="flex-shrink: 0;">
-                                <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="superTypeDropdownBtn"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span>-- Add Supertype --</span>
-                                    <span class="caret"></span>
-                                </button>
-                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="superTypeDropdownBtn"
-                                    style="padding: 8px 14px; min-width: 240px; max-height: 280px; overflow-y: auto;">
-                                    <c:forEach var="st" items="${superTypes}">
-                                        <li>
-                                            <a href="#" class="type-filter-option" data-group="superType" data-value="<c:out value='${st}'/>"
-                                               style="padding: 4px 8px;">
-                                                <c:out value="${st}"/>
-                                            </a>
-                                        </li>
-                                    </c:forEach>
-                                </ul>
-                            </div>
-                            <div id="superTypeChips" class="type-filter-chip-container"
-                                 style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;"></div>
-                        </div>
-                    </div>
+                    <c:import url="/filterDropdown.jsp">
+                        <c:param name="label" value="Supertype" />
+                        <c:param name="group" value="superType" />
+                        <c:param name="buttonText" value="-- Add Supertype --" />
+                        <c:param name="itemsAttr" value="superTypes" />
+                    </c:import>
 
                     <!-- Row 6: Type (IS/NOT & AND/OR Chip Builder) -->
-                    <div class="form-group">
-                        <label for="cardTypeDropdownBtn">Type:</label>
-                        <div class="mtg-filter-row">
-                            <div class="dropdown" style="flex-shrink: 0;">
-                                <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="cardTypeDropdownBtn"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span>-- Add Type --</span>
-                                    <span class="caret"></span>
-                                </button>
-                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="cardTypeDropdownBtn"
-                                    style="padding: 8px 14px; min-width: 240px; max-height: 280px; overflow-y: auto;">
-                                    <li style="margin-bottom: 6px;">
-                                        <input type="text" class="form-control input-sm" placeholder="Filter types...">
-                                    </li>
-                                    <c:forEach var="ct" items="${cardTypes}">
-                                        <li class="filterable-option">
-                                            <a href="#" class="type-filter-option" data-group="cardType" data-value="<c:out value='${ct}'/>"
-                                               style="padding: 4px 8px;">
-                                                <c:out value="${ct}"/>
-                                            </a>
-                                        </li>
-                                    </c:forEach>
-                                </ul>
-                            </div>
-                            <div id="cardTypeChips" class="type-filter-chip-container"
-                                 style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;"></div>
-                        </div>
-                    </div>
+                    <c:import url="/filterDropdown.jsp">
+                        <c:param name="label" value="Type" />
+                        <c:param name="group" value="cardType" />
+                        <c:param name="buttonText" value="-- Add Type --" />
+                        <c:param name="itemsAttr" value="cardTypes" />
+                        <c:param name="searchable" value="true" />
+                        <c:param name="searchPlaceholder" value="Filter types..." />
+                    </c:import>
 
                     <!-- Row 7: Subtype (Searchable Dropdown + IS/NOT & AND/OR Chip Builder) -->
-                    <div class="form-group">
-                        <label for="subTypeDropdownBtn">Subtype:</label>
-                        <div class="mtg-filter-row">
-                            <div class="dropdown" style="flex-shrink: 0;">
-                                <button class="btn btn-default dropdown-toggle mtg-dropdown-med" type="button" id="subTypeDropdownBtn"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span>-- Add Subtype --</span>
-                                    <span class="caret"></span>
-                                </button>
-                                <ul class="dropdown-menu multi-select-menu" aria-labelledby="subTypeDropdownBtn"
-                                    style="padding: 8px 14px; min-width: 260px; max-height: 300px; overflow-y: auto;">
-                                    <li style="position: sticky; top: 0; background: #fff; z-index: 2; padding-bottom: 6px;">
-                                        <input type="text" id="subTypeSearchInput" class="form-control input-sm"
-                                               placeholder="Search 300+ subtypes...">
-                                    </li>
-                                    <c:forEach var="sub" items="${subTypes}">
-                                        <li class="filterable-option">
-                                            <a href="#" class="type-filter-option" data-group="subType"
-                                               data-value="<c:out value='${sub}'/>"
-                                               style="padding: 4px 8px;">
-                                                <c:out value="${sub}"/>
-                                            </a>
-                                        </li>
-                                    </c:forEach>
-                                </ul>
-                            </div>
-                            <div id="subTypeChips" class="type-filter-chip-container"
-                                 style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0;"></div>
-                        </div>
-                    </div>
+                    <c:import url="/filterDropdown.jsp">
+                        <c:param name="label" value="Subtype" />
+                        <c:param name="group" value="subType" />
+                        <c:param name="buttonText" value="-- Add Subtype --" />
+                        <c:param name="itemsAttr" value="subTypes" />
+                        <c:param name="searchable" value="true" />
+                        <c:param name="searchInputId" value="subTypeSearchInput" />
+                        <c:param name="searchPlaceholder" value="Search 300+ subtypes..." />
+                        <c:param name="searchLiStyle" value="position: sticky; top: 0; background: #fff; z-index: 2; padding-bottom: 6px;" />
+                        <c:param name="menuStyle" value="padding: 8px 14px; min-width: 260px; max-height: 300px; overflow-y: auto;" />
+                    </c:import>
 
                     <!-- Row 8: Legality & Format (Side-by-Side Paired Selector + IS/NOT & AND/OR Chip Builder) -->
                     <div class="form-group">
