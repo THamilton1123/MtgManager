@@ -269,88 +269,156 @@ public class GenericDao<T> {
         try (Session session = getSession()) {
             CriteriaBuilder builder = session.getCriteriaBuilder();
 
-            // 1. Total matching count (distinct groups if grouped, otherwise total rows)
-            CriteriaQuery<Long> countQuery = builder.createQuery(Long.class);
-            Root<T> countRoot = countQuery.from(type);
-            applySpecPredicates(builder, countQuery, countRoot, spec);
-
-            if (groupBuilder != null) {
-                countQuery.select(builder.countDistinct(groupBuilder.buildGroupExpression(builder, countRoot)));
-            } else {
-                countQuery.select(builder.count(countRoot));
-            }
-
-            long totalCount = session.createQuery(countQuery).getSingleResult();
+            long totalCount = countMatchingResults(session, builder, spec, groupBuilder);
             if (totalCount == 0 || safeOffset >= totalCount) {
                 return new PaginatedResult<>(new ArrayList<>(), totalCount);
             }
 
-            // 2. Ungrouped row pagination (2-step count + page slice)
-            if (groupBuilder == null) {
-                CriteriaQuery<T> dataQuery = builder.createQuery(type);
-                Root<T> dataRoot = dataQuery.from(type);
-                applySpecPredicates(builder, dataQuery, dataRoot, spec);
+            List<T> pageItems = (groupBuilder == null)
+                    ? fetchUngroupedPage(session, builder, spec, safeOffset, safeLimit, safeSortField, descending)
+                    : fetchGroupedPage(session, spec, groupBuilder, safeOffset, safeLimit, safeSortField, descending);
 
-                Order primaryOrder = descending
-                        ? builder.desc(dataRoot.get(safeSortField))
-                        : builder.asc(dataRoot.get(safeSortField));
-
-                dataQuery.select(dataRoot)
-                        .orderBy(primaryOrder, builder.asc(dataRoot.get("id")));
-
-                List<T> pageItems = session.createQuery(dataQuery)
-                        .setFirstResult(safeOffset)
-                        .setMaxResults(safeLimit)
-                        .getResultList();
-
-                return new PaginatedResult<>(pageItems, totalCount);
-            }
-
-            // 3. Grouped pagination (representative MIN(id) slice + order-preserving hydration)
-            CriteriaQuery<Integer> idQuery = builder.createQuery(Integer.class);
-            Root<T> idRoot = idQuery.from(type);
-            applySpecPredicates(builder, idQuery, idRoot, spec);
-
-            Expression<?> groupExpr = groupBuilder.buildGroupExpression(builder, idRoot);
-            Expression<?> sortAggregate = descending
-                    ? builder.max(idRoot.get(safeSortField))
-                    : builder.min(idRoot.get(safeSortField));
-            Order groupOrder = descending
-                    ? builder.desc(sortAggregate)
-                    : builder.asc(sortAggregate);
-
-            idQuery.select(builder.min(idRoot.get("id")))
-                    .groupBy(groupExpr)
-                    .orderBy(groupOrder, builder.asc(builder.min(idRoot.get("id"))));
-
-            List<Integer> pageIds = session.createQuery(idQuery)
-                    .setFirstResult(safeOffset)
-                    .setMaxResults(safeLimit)
-                    .getResultList();
-
-            if (pageIds.isEmpty()) {
-                return new PaginatedResult<>(new ArrayList<>(), totalCount);
-            }
-
-            CriteriaQuery<T> entityQuery = builder.createQuery(type);
-            Root<T> entityRoot = entityQuery.from(type);
-            entityQuery.select(entityRoot).where(entityRoot.get("id").in(pageIds));
-
-            Map<Integer, T> entitiesById = new LinkedHashMap<>();
-            for (T entity : session.createQuery(entityQuery).getResultList()) {
-                entitiesById.put(getEntityId(entity), entity);
-            }
-
-            List<T> orderedResults = new ArrayList<>();
-            for (Integer id : pageIds) {
-                T match = entitiesById.get(id);
-                if (match != null) {
-                    orderedResults.add(match);
-                }
-            }
-
-            return new PaginatedResult<>(orderedResults, totalCount);
+            return new PaginatedResult<>(pageItems, totalCount);
         }
+    }
+
+    /**
+     * Counts the total number of records matching the given {@link CriteriaSpecification},
+     * counting distinct groups when a {@link GroupExpressionBuilder} is provided or total
+     * rows otherwise.
+     *
+     * @param session      the active Hibernate {@link Session}
+     * @param builder      the JPA {@link CriteriaBuilder}
+     * @param spec         callback that constructs the WHERE predicates (may be null)
+     * @param groupBuilder optional callback returning the expression to count distinct groups by
+     * @return the total number of matching rows or distinct groups
+     */
+    private long countMatchingResults(Session session,
+                                      CriteriaBuilder builder,
+                                      CriteriaSpecification<T> spec,
+                                      GroupExpressionBuilder<T> groupBuilder) {
+        CriteriaQuery<Long> countQuery = builder.createQuery(Long.class);
+        Root<T> countRoot = countQuery.from(type);
+        applySpecPredicates(builder, countQuery, countRoot, spec);
+
+        if (groupBuilder != null) {
+            countQuery.select(builder.countDistinct(groupBuilder.buildGroupExpression(builder, countRoot)));
+        } else {
+            countQuery.select(builder.count(countRoot));
+        }
+
+        return session.createQuery(countQuery).getSingleResult();
+    }
+
+    /**
+     * Fetches a sorted, paginated slice of ungrouped entity rows matching the given
+     * {@link CriteriaSpecification}, using entity {@code id} as a deterministic tie-breaker.
+     *
+     * @param session    the active Hibernate {@link Session}
+     * @param builder    the JPA {@link CriteriaBuilder}
+     * @param spec       callback that constructs the WHERE predicates (may be null)
+     * @param offset     0-based starting row index (SQL OFFSET)
+     * @param limit      maximum number of rows to return (SQL LIMIT)
+     * @param sortField  validated entity property name to order by
+     * @param descending {@code true} for descending order, {@code false} for ascending
+     * @return an ordered {@link List} of entities for the requested page
+     */
+    private List<T> fetchUngroupedPage(Session session,
+                                       CriteriaBuilder builder,
+                                       CriteriaSpecification<T> spec,
+                                       int offset,
+                                       int limit,
+                                       String sortField,
+                                       boolean descending) {
+        CriteriaQuery<T> dataQuery = builder.createQuery(type);
+        Root<T> dataRoot = dataQuery.from(type);
+        applySpecPredicates(builder, dataQuery, dataRoot, spec);
+
+        Order primaryOrder = descending
+                ? builder.desc(dataRoot.get(sortField))
+                : builder.asc(dataRoot.get(sortField));
+
+        dataQuery.select(dataRoot)
+                .orderBy(primaryOrder, builder.asc(dataRoot.get("id")));
+
+        return session.createQuery(dataQuery)
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultList();
+    }
+
+    /**
+     * Fetches a sorted, paginated slice of deduplicated entities by selecting one
+     * representative {@code MIN(id)} per group and hydrating those entities in order.
+     *
+     * @param session      the active Hibernate {@link Session}
+     * @param spec         callback that constructs the WHERE predicates (may be null)
+     * @param groupBuilder callback returning the SQL expression to group by
+     * @param offset       0-based starting group index (SQL OFFSET)
+     * @param limit        maximum number of groups to return (SQL LIMIT)
+     * @param sortField    validated entity property name to order groups by
+     * @param descending   {@code true} for descending order, {@code false} for ascending
+     * @return an ordered {@link List} of representative entities for the requested page
+     */
+    private List<T> fetchGroupedPage(Session session,
+                                     CriteriaSpecification<T> spec,
+                                     GroupExpressionBuilder<T> groupBuilder,
+                                     int offset,
+                                     int limit,
+                                     String sortField,
+                                     boolean descending) {
+        CriteriaBuilder builder = session.getCriteriaBuilder();
+        CriteriaQuery<Integer> idQuery = builder.createQuery(Integer.class);
+        Root<T> idRoot = idQuery.from(type);
+        applySpecPredicates(builder, idQuery, idRoot, spec);
+
+        Expression<?> groupExpr = groupBuilder.buildGroupExpression(builder, idRoot);
+        Expression<?> sortAggregate = descending
+                ? builder.max(idRoot.get(sortField))
+                : builder.min(idRoot.get(sortField));
+        Order groupOrder = descending
+                ? builder.desc(sortAggregate)
+                : builder.asc(sortAggregate);
+
+        idQuery.select(builder.min(idRoot.get("id")))
+                .groupBy(groupExpr)
+                .orderBy(groupOrder, builder.asc(builder.min(idRoot.get("id"))));
+
+        List<Integer> pageIds = session.createQuery(idQuery)
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultList();
+
+        return pageIds.isEmpty() ? new ArrayList<>() : hydrateEntitiesInOrder(session, pageIds);
+    }
+
+    /**
+     * Loads the entities corresponding to {@code pageIds} in a single {@code IN} query and
+     * reorders them to match the exact sequence of IDs in {@code pageIds}.
+     *
+     * @param session the active Hibernate {@link Session}
+     * @param pageIds the ordered list of entity primary key IDs to hydrate
+     * @return a {@link List} of hydrated entities preserving the order of {@code pageIds}
+     */
+    private List<T> hydrateEntitiesInOrder(Session session, List<Integer> pageIds) {
+        CriteriaBuilder builder = session.getCriteriaBuilder();
+        CriteriaQuery<T> entityQuery = builder.createQuery(type);
+        Root<T> entityRoot = entityQuery.from(type);
+        entityQuery.select(entityRoot).where(entityRoot.get("id").in(pageIds));
+
+        Map<Integer, T> entitiesById = new LinkedHashMap<>();
+        for (T entity : session.createQuery(entityQuery).getResultList()) {
+            entitiesById.put(getEntityId(entity), entity);
+        }
+
+        List<T> orderedResults = new ArrayList<>();
+        for (Integer id : pageIds) {
+            T match = entitiesById.get(id);
+            if (match != null) {
+                orderedResults.add(match);
+            }
+        }
+        return orderedResults;
     }
 
     /**

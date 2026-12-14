@@ -92,11 +92,7 @@ public class SearchScryfall extends HttpServlet {
 
     /**
      * Converts a list of deserialized Scryfall {@link Printing} POJOs into application
-     * {@link Card} entities for display and collection import. Sanitizes and extracts
-     * card attributes (name, mana value, type line, image URI, Oracle rules text,
-     * illustration ID, and format legalities), falling back to raw {@code card_faces}
-     * JSON nodes in {@code dataArrayNode} for multi-faced cards when top-level fields
-     * are absent.
+     * {@link Card} entities for display and collection import.
      *
      * @param printings     the list of deserialized Scryfall {@link Printing} objects
      * @param dataArrayNode the corresponding raw Jackson {@link JsonNode} array from Scryfall used for {@code card_faces} fallbacks
@@ -106,32 +102,68 @@ public class SearchScryfall extends HttpServlet {
         List<Card> cardList = new ArrayList<>();
         if (printings != null) {
             for (Printing printing : printings) {
-                String cleanName = sanitizeCardName(printing);
-                Integer cmcValue = sanitizeCmcValue(printings, printing, dataArrayNode);
-                String cleanTypeLine = sanitizeTypeLine(printing);
-                String imageUrl = retrieveImageUrl(printings, printing, dataArrayNode);
-                String scryfallUuid = printing.getId();
-
-                Card card = new Card(cleanName, cmcValue, cleanTypeLine, 1);
-                card.setImageUrl(imageUrl);
-                card.setScryfallUuid(scryfallUuid);
-                card.setCardRarity(printing.getRarity());
-                card.setCardSetCode(printing.getSet());
-                card.setCardSetType(printing.getSetType());
-                card.setCardLayout(printing.getLayout());
-                card.setCardIsVariation(printing.isVariation());
-                card.setCardOracleRulesText(retrieveOracleText(printings, printing, dataArrayNode));
-                card.setCardLanguage(printing.getLang() != null ? printing.getLang() : "en");
-                card.setIllustrationId(retrieveIllustrationId(printings, printing, dataArrayNode));
-                card.setScryfallOracleId(printing.getOracleId());
-                if (printing.getLegalities() != null) {
-                    card.setLegalities(new HashMap<>(printing.getLegalities()));
-                }
-
-                cardList.add(card);
+                cardList.add(mapPrintingToCard(printings, printing, dataArrayNode));
             }
         }
         return cardList;
+    }
+
+    /**
+     * Maps a single Scryfall {@link Printing} POJO (and its optional {@code card_faces} fallback JSON)
+     * into an application {@link Card} entity.
+     *
+     * @param printings     the full list of deserialized Scryfall {@link Printing} objects
+     * @param printing      the specific {@link Printing} to map
+     * @param dataArrayNode the corresponding raw Jackson {@link JsonNode} array from Scryfall
+     * @return a populated {@link Card} entity
+     */
+    private Card mapPrintingToCard(List<Printing> printings, Printing printing, JsonNode dataArrayNode) {
+        String cleanName = sanitizeCardName(printing);
+        Integer cmcValue = sanitizeCmcValue(printings, printing, dataArrayNode);
+        String cleanTypeLine = sanitizeTypeLine(printing);
+        String imageUrl = retrieveImageUrl(printings, printing, dataArrayNode);
+
+        Card card = new Card(cleanName, cmcValue, cleanTypeLine, 1);
+        card.setImageUrl(imageUrl);
+        card.setScryfallUuid(printing.getId());
+        card.setCardRarity(printing.getRarity());
+        card.setCardSetCode(printing.getSet());
+        card.setCardSetType(printing.getSetType());
+        card.setCardLayout(printing.getLayout());
+        card.setCardIsVariation(printing.isVariation());
+        card.setCardOracleRulesText(retrieveOracleText(printings, printing, dataArrayNode));
+        card.setCardLanguage(printing.getLang() != null ? printing.getLang() : "en");
+        card.setIllustrationId(retrieveIllustrationId(printings, printing, dataArrayNode));
+        card.setScryfallOracleId(printing.getOracleId());
+        if (printing.getLegalities() != null) {
+            card.setLegalities(new HashMap<>(printing.getLegalities()));
+        }
+        return card;
+    }
+
+    /**
+     * Retrieves the non-empty {@code card_faces} JSON array for a multi-faced {@link Printing},
+     * or returns {@code null} if the printing is single-faced or raw face data is unavailable.
+     *
+     * @param printings     the full list of deserialized Scryfall {@link Printing} objects
+     * @param printing      the specific {@link Printing} whose faces are being looked up
+     * @param dataArrayNode the corresponding raw Jackson {@link JsonNode} array from Scryfall
+     * @return a non-empty {@code card_faces} array {@link JsonNode}, or {@code null} if absent
+     */
+    private JsonNode getCardFaces(List<Printing> printings, Printing printing, JsonNode dataArrayNode) {
+        if (dataArrayNode == null || printings == null) {
+            return null;
+        }
+        int index = printings.indexOf(printing);
+        if (index < 0 || index >= dataArrayNode.size()) {
+            return null;
+        }
+        JsonNode rawPrintingNode = dataArrayNode.get(index);
+        if (rawPrintingNode == null || !rawPrintingNode.has("card_faces")) {
+            return null;
+        }
+        JsonNode cardFaces = rawPrintingNode.path("card_faces");
+        return (cardFaces.isArray() && !cardFaces.isEmpty()) ? cardFaces : null;
     }
 
     /**
@@ -161,26 +193,17 @@ public class SearchScryfall extends HttpServlet {
      * @return the integer mana value if the card has a mana cost and numeric CMC; {@code null} otherwise
      */
     private Integer sanitizeCmcValue(List<Printing> printings, Printing printing, JsonNode dataArrayNode) {
-        Integer cmcValue = null;
         String rawCost = printing.getManaCost();
-        if (rawCost == null && dataArrayNode != null && printings != null) {
-            int index = printings.indexOf(printing);
-            if (index >= 0 && index < dataArrayNode.size()) {
-                JsonNode rawPrintingNode = dataArrayNode.get(index);
-                if (rawPrintingNode != null && rawPrintingNode.has("card_faces")) {
-                    JsonNode cardFaces = rawPrintingNode.path("card_faces");
-                    if (cardFaces.isArray() && !cardFaces.isEmpty()) {
-                        rawCost = cardFaces.get(0).path("mana_cost").asText(null);
-                    }
-                }
+        if (rawCost == null) {
+            JsonNode cardFaces = getCardFaces(printings, printing, dataArrayNode);
+            if (cardFaces != null) {
+                rawCost = cardFaces.get(0).path("mana_cost").asText(null);
             }
         }
-        if (rawCost != null && !rawCost.isEmpty()) {
-            if (printing.getCmc() instanceof Number) {
-                cmcValue = ((Number) printing.getCmc()).intValue();
-            }
+        if (rawCost != null && !rawCost.isEmpty() && printing.getCmc() instanceof Number) {
+            return ((Number) printing.getCmc()).intValue();
         }
-        return cmcValue;
+        return null;
     }
 
     /**
@@ -194,11 +217,9 @@ public class SearchScryfall extends HttpServlet {
     private String sanitizeTypeLine(Printing printing) {
         String cleanTypeLine = printing.getTypeLine();
         if (cleanTypeLine != null) {
-            cleanTypeLine = cleanTypeLine.replace("—", "-");
-        } else {
-            cleanTypeLine = "Token";
+            return cleanTypeLine.replace("—", "-");
         }
-        return cleanTypeLine;
+        return "Token";
     }
 
     /**
@@ -216,27 +237,13 @@ public class SearchScryfall extends HttpServlet {
         String imageUrl = null;
         if (printing.getImageUris() != null) {
             imageUrl = printing.getImageUris().getNormal();
-        } else if (dataArrayNode != null && printings != null) {
-            try {
-                int index = printings.indexOf(printing);
-                if (index >= 0 && index < dataArrayNode.size()) {
-                    JsonNode rawPrintingNode = dataArrayNode.get(index);
-                    if (rawPrintingNode != null && rawPrintingNode.has("card_faces")) {
-                        JsonNode cardFaces = rawPrintingNode.path("card_faces");
-                        if (cardFaces.isArray() && !cardFaces.isEmpty()) {
-                            imageUrl = cardFaces.get(0).path("image_uris").path("normal").asText(null);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                logger.error("Failed to extract card face image URL from Scryfall data for Printing UUID: {} ({})",
-                        printing.getId(), printing.getName(), e);
+        } else {
+            JsonNode cardFaces = getCardFaces(printings, printing, dataArrayNode);
+            if (cardFaces != null) {
+                imageUrl = cardFaces.get(0).path("image_uris").path("normal").asText(null);
             }
         }
-        if (imageUrl == null) {
-            imageUrl = "https://scryfall.io";
-        }
-        return imageUrl;
+        return (imageUrl != null) ? imageUrl : "https://scryfall.io";
     }
 
     /**
@@ -254,28 +261,18 @@ public class SearchScryfall extends HttpServlet {
         if (printing.getOracleText() != null) {
             return printing.getOracleText();
         }
-        if (dataArrayNode != null && printings != null) {
-            int index = printings.indexOf(printing);
-            if (index >= 0 && index < dataArrayNode.size()) {
-                JsonNode rawPrintingNode = dataArrayNode.get(index);
-                if (rawPrintingNode != null && rawPrintingNode.has("card_faces")) {
-                    JsonNode cardFaces = rawPrintingNode.path("card_faces");
-                    if (cardFaces.isArray() && !cardFaces.isEmpty()) {
-                        List<String> faceTexts = new ArrayList<>();
-                        for (JsonNode face : cardFaces) {
-                            String faceText = face.path("oracle_text").asText(null);
-                            if (faceText != null && !faceText.isEmpty()) {
-                                faceTexts.add(faceText);
-                            }
-                        }
-                        if (!faceTexts.isEmpty()) {
-                            return String.join("\n//\n", faceTexts);
-                        }
-                    }
-                }
+        JsonNode cardFaces = getCardFaces(printings, printing, dataArrayNode);
+        if (cardFaces == null) {
+            return null;
+        }
+        List<String> faceTexts = new ArrayList<>();
+        for (JsonNode face : cardFaces) {
+            String faceText = face.path("oracle_text").asText(null);
+            if (faceText != null && !faceText.isEmpty()) {
+                faceTexts.add(faceText);
             }
         }
-        return null;
+        return faceTexts.isEmpty() ? null : String.join("\n//\n", faceTexts);
     }
 
     /**
@@ -292,17 +289,9 @@ public class SearchScryfall extends HttpServlet {
         if (printing.getIllustrationId() != null) {
             return printing.getIllustrationId();
         }
-        if (dataArrayNode != null && printings != null) {
-            int index = printings.indexOf(printing);
-            if (index >= 0 && index < dataArrayNode.size()) {
-                JsonNode rawPrintingNode = dataArrayNode.get(index);
-                if (rawPrintingNode != null && rawPrintingNode.has("card_faces")) {
-                    JsonNode cardFaces = rawPrintingNode.path("card_faces");
-                    if (cardFaces.isArray() && !cardFaces.isEmpty()) {
-                        return cardFaces.get(0).path("illustration_id").asText(null);
-                    }
-                }
-            }
+        JsonNode cardFaces = getCardFaces(printings, printing, dataArrayNode);
+        if (cardFaces != null) {
+            return cardFaces.get(0).path("illustration_id").asText(null);
         }
         return null;
     }
