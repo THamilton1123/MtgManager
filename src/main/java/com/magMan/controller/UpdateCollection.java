@@ -47,7 +47,8 @@ public class UpdateCollection extends HttpServlet {
     }
 
     /**
-     * Logic for adding the user's selected card, by the user's entered quantity, to their collection
+     * Logic for adding the user's selected card, by the user's entered quantity, to their collection.
+     *
      * @param req          the http request
      * @param cardDao      the card data access object
      * @param scryfallUuid the uuid assigned by ScryFall to the user's selected card
@@ -55,13 +56,6 @@ public class UpdateCollection extends HttpServlet {
      * @param currentUser  the authenticated {@link User} entity from the session
      */
     private void addCard(HttpServletRequest req, GenericDao<Card> cardDao, String scryfallUuid, int quantity, User currentUser) {
-        String cardName = req.getParameter("cardName");
-        String cardType = req.getParameter("cardType");
-        String rawCmc = req.getParameter("cardCmc");
-        Integer cardCmc = (rawCmc != null && !rawCmc.trim().isEmpty())
-                ? Integer.parseInt(rawCmc.trim())
-                : null;
-
         List<Card> existingCards = cardDao.getByPropertiesEqual(
                 Map.of("user", currentUser, "scryfallUuid", scryfallUuid)
         );
@@ -69,35 +63,65 @@ public class UpdateCollection extends HttpServlet {
             Card existingCard = existingCards.get(0);
             existingCard.setCardQuantity(existingCard.getCardQuantity() + quantity);
             cardDao.update(existingCard);
-        } else {
-            Card newCard = new Card(cardName, cardCmc, cardType, quantity);
+            return;
+        }
 
-            newCard.setScryfallUuid(scryfallUuid);
-            newCard.setUser(currentUser);
-            newCard.setImageUrl(req.getParameter("imageUrl"));
-            newCard.setCardRarity(req.getParameter("cardRarity"));
-            newCard.setCardSetCode(req.getParameter("cardSetCode"));
-            newCard.setCardSetType(req.getParameter("cardSetType"));
-            newCard.setCardLayout(req.getParameter("cardLayout"));
-            newCard.setCardIsVariation(Boolean.parseBoolean(req.getParameter("cardIsVariation")));
-            newCard.setCardOracleRulesText(req.getParameter("cardOracleRulesText"));
-            newCard.setIllustrationId(req.getParameter("illustrationId"));
-            newCard.setScryfallOracleId(req.getParameter("scryfallOracleId"));
+        Card newCard = buildNewCardFromRequest(req, scryfallUuid, quantity, currentUser);
+        cardDao.insert(newCard);
+    }
 
-            String lang = req.getParameter("cardLanguage");
-            newCard.setCardLanguage(lang != null && !lang.isEmpty() ? lang : "en");
+    /**
+     * Constructs and populates a new {@link Card} entity from incoming request parameters.
+     *
+     * @param req          the incoming {@link HttpServletRequest} containing card metadata fields
+     * @param scryfallUuid the unique Scryfall printing UUID
+     * @param quantity     the initial card quantity to store
+     * @param currentUser  the authenticated {@link User} owning the card
+     * @return a populated {@link Card} entity ready for persistence
+     */
+    private Card buildNewCardFromRequest(HttpServletRequest req, String scryfallUuid, int quantity, User currentUser) {
+        String cardName = req.getParameter("cardName");
+        String cardType = req.getParameter("cardType");
+        String rawCmc = req.getParameter("cardCmc");
+        Integer cardCmc = (rawCmc != null && !rawCmc.trim().isEmpty())
+                ? Integer.parseInt(rawCmc.trim())
+                : null;
 
-            String rawLegalities = req.getParameter("cardLegalities");
-            if (rawLegalities != null && !rawLegalities.trim().isEmpty()) {
-                for (String pair : rawLegalities.split(",")) {
-                    String[] kv = pair.split(":", 2);
-                    if (kv.length == 2 && !kv[0].trim().isEmpty() && !kv[1].trim().isEmpty()) {
-                        newCard.getLegalities().put(kv[0].trim().toLowerCase(), kv[1].trim().toLowerCase());
-                    }
-                }
+        Card newCard = new Card(cardName, cardCmc, cardType, quantity);
+        newCard.setScryfallUuid(scryfallUuid);
+        newCard.setUser(currentUser);
+        newCard.setImageUrl(req.getParameter("imageUrl"));
+        newCard.setCardRarity(req.getParameter("cardRarity"));
+        newCard.setCardSetCode(req.getParameter("cardSetCode"));
+        newCard.setCardSetType(req.getParameter("cardSetType"));
+        newCard.setCardLayout(req.getParameter("cardLayout"));
+        newCard.setCardIsVariation(Boolean.parseBoolean(req.getParameter("cardIsVariation")));
+        newCard.setCardOracleRulesText(req.getParameter("cardOracleRulesText"));
+        newCard.setIllustrationId(req.getParameter("illustrationId"));
+        newCard.setScryfallOracleId(req.getParameter("scryfallOracleId"));
+
+        String lang = req.getParameter("cardLanguage");
+        newCard.setCardLanguage(lang != null && !lang.isEmpty() ? lang : "en");
+
+        populateCardLegalities(newCard, req.getParameter("cardLegalities"));
+        return newCard;
+    }
+
+    /**
+     * Parses a comma-separated {@code format:status} string and populates {@code card}'s legalities map.
+     *
+     * @param card          the {@link Card} entity whose legalities map should be populated
+     * @param rawLegalities the raw comma-delimited legalities parameter (may be null or blank)
+     */
+    private void populateCardLegalities(Card card, String rawLegalities) {
+        if (rawLegalities == null || rawLegalities.trim().isEmpty()) {
+            return;
+        }
+        for (String pair : rawLegalities.split(",")) {
+            String[] kv = pair.split(":", 2);
+            if (kv.length == 2 && !kv[0].trim().isEmpty() && !kv[1].trim().isEmpty()) {
+                card.getLegalities().put(kv[0].trim().toLowerCase(), kv[1].trim().toLowerCase());
             }
-
-            cardDao.insert(newCard);
         }
     }
 
