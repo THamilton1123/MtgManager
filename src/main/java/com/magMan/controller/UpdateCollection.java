@@ -34,6 +34,10 @@ public class UpdateCollection extends HttpServlet {
         String action = req.getParameter("action");
         String scryfallUuid = req.getParameter("scryfallUuid");
         int quantity = Integer.parseInt(req.getParameter("quantity"));
+        if (quantity <= 0) {
+            resp.sendRedirect("searchCard?searchTerm=" + URLEncoder.encode(scryfallUuid, StandardCharsets.UTF_8) + "&submit=update");
+            return;
+        }
         GenericDao<Card> cardDao = new GenericDao<>(Card.class);
 
         if ("add".equals(action)) {
