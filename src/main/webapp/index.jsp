@@ -5,34 +5,10 @@
 <c:import url="/head.jsp" />
 <body>
 
-<!-- Responsive Navigation Bar -->
-<nav class="navbar navbar-inverse">
-    <div class="container">
-        <div class="navbar-header">
-            <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#main-nav" aria-expanded="false">
-                <span class="sr-only">Toggle navigation</span>
-                <span class="icon-bar"></span>
-                <span class="icon-bar"></span>
-                <span class="icon-bar"></span>
-            </button>
-            <a class="navbar-brand" href="${pageContext.request.contextPath}/">MTG Manager</a>
-        </div>
-
-        <div class="collapse navbar-collapse" id="main-nav">
-            <ul class="nav navbar-nav navbar-right">
-                <c:choose>
-                    <c:when test="${empty userName}">
-                        <li><a href="logIn">Log In</a></li>
-                    </c:when>
-                    <c:otherwise>
-                        <li><p class="navbar-text">Welcome, <strong>${userName}</strong></p></li>
-                        <li><a href="${pageContext.request.contextPath}/logOut">Log Out</a></li>
-                    </c:otherwise>
-                </c:choose>
-            </ul>
-        </div>
-    </div>
-</nav>
+<c:import url="/navbar.jsp">
+    <c:param name="containerClass" value="container" />
+    <c:param name="collapseId" value="main-nav" />
+</c:import>
 
 <div class="container">
     <c:choose>
