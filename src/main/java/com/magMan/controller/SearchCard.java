@@ -34,7 +34,10 @@ public class SearchCard extends HttpServlet {
     private static final String ATTR_CARDS = "cards";
     private static final int DEFAULT_PAGE_SIZE = 10;
     private static final Set<Integer> ALLOWED_PAGE_SIZES = Set.of(10, 25, 50, 100);
-    private static final Set<String> PAGING_PARAMS = Set.of("page", "pageSize", "sortField", "sortDir");
+    private static final String PARAM_PAGE_SIZE = "pageSize";
+    private static final String PARAM_SORT_FIELD = "sortField";
+    private static final String PARAM_SORT_DIR = "sortDir";
+    private static final Set<String> PAGING_PARAMS = Set.of("page", PARAM_PAGE_SIZE, PARAM_SORT_FIELD, PARAM_SORT_DIR);
 
     private final Logger logger = LogManager.getLogger(this.getClass());
 
@@ -49,46 +52,9 @@ public class SearchCard extends HttpServlet {
 
             String submitAction = req.getParameter("submit");
             if ("search".equals(submitAction)) {
-                int page = Math.max(1, parseIntOrDefault(req.getParameter("page"), 1));
-                int rawSize = parseIntOrDefault(req.getParameter("pageSize"), DEFAULT_PAGE_SIZE);
-                int pageSize = ALLOWED_PAGE_SIZES.contains(rawSize) ? rawSize : DEFAULT_PAGE_SIZE;
-
-                String sortField = isPresent(req.getParameter("sortField"))
-                        ? req.getParameter("sortField").trim()
-                        : "cardName";
-                String sortDir = "desc".equalsIgnoreCase(req.getParameter("sortDir")) ? "desc" : "asc";
-
-                SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
-                CollectionService collectionService = new CollectionService();
-
-                int offset = (page - 1) * pageSize;
-                PaginatedResult<Card> pageResult = collectionService.searchCollectionPaginated(
-                        currentUser.getCognitoSub(), criteria, offset, pageSize, sortField, sortDir
-                );
-
-                long totalCount = pageResult.getTotalCount();
-                int totalPages = (int) Math.max(1, Math.ceil((double) totalCount / pageSize));
-                if (page > totalPages) {
-                    page = totalPages;
-                }
-
-                req.setAttribute(ATTR_CARDS, pageResult.getItems());
-                req.setAttribute("totalCardsCount", totalCount);
-                req.setAttribute("currentPage", page);
-                req.setAttribute("pageSize", pageSize);
-                req.setAttribute("totalPages", totalPages);
-                req.setAttribute("sortField", sortField);
-                req.setAttribute("sortDir", sortDir);
-                req.setAttribute("isCollectionPaginated", true);
-                req.setAttribute("baseFilterQuery", buildBaseFilterQuery(req));
+                handlePaginatedSearch(req, currentUser);
             } else if ("update".equals(submitAction)) {
-                GenericDao<Card> cardDao = new GenericDao<>(Card.class);
-                List<Card> updatedCards = cardDao.getByPropertiesEqual(
-                        Map.of("user", currentUser, "scryfallUuid", req.getParameter("searchTerm"))
-                );
-                req.setAttribute(ATTR_CARDS, updatedCards);
-                req.setAttribute("totalCardsCount", (long) updatedCards.size());
-                req.setAttribute("isCollectionPaginated", false);
+                handleUpdatedCardView(req, currentUser);
             }
             req.setAttribute("searchLocation", "Your Collection");
 
@@ -100,8 +66,70 @@ public class SearchCard extends HttpServlet {
     }
 
     /**
-     * Rebuilds the active search filter query string without paging/sorting parameters
+     * Parses pagination and sorting parameters, executes a paginated search against the
+     * authenticated user's collection, and populates the corresponding request attributes.
+     *
+     * @param req         the incoming {@link HttpServletRequest} containing search and paging parameters
+     * @param currentUser the authenticated {@link User} entity from the session
+     */
+    private void handlePaginatedSearch(HttpServletRequest req, User currentUser) {
+        int page = Math.max(1, parseIntOrDefault(req.getParameter("page"), 1));
+        int rawSize = parseIntOrDefault(req.getParameter(PARAM_PAGE_SIZE), DEFAULT_PAGE_SIZE);
+        int pageSize = ALLOWED_PAGE_SIZES.contains(rawSize) ? rawSize : DEFAULT_PAGE_SIZE;
+
+        String sortField = isPresent(req.getParameter(PARAM_SORT_FIELD))
+                ? req.getParameter(PARAM_SORT_FIELD).trim()
+                : "cardName";
+        String sortDir = "desc".equalsIgnoreCase(req.getParameter(PARAM_SORT_DIR)) ? "desc" : "asc";
+
+        SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
+        CollectionService collectionService = new CollectionService();
+
+        int offset = (page - 1) * pageSize;
+        PaginatedResult<Card> pageResult = collectionService.searchCollectionPaginated(
+                currentUser.getCognitoSub(), criteria, offset, pageSize, sortField, sortDir
+        );
+
+        long totalCount = pageResult.getTotalCount();
+        int totalPages = (int) Math.max(1, Math.ceil((double) totalCount / pageSize));
+        if (page > totalPages) {
+            page = totalPages;
+        }
+
+        req.setAttribute(ATTR_CARDS, pageResult.getItems());
+        req.setAttribute("totalCardsCount", totalCount);
+        req.setAttribute("currentPage", page);
+        req.setAttribute(PARAM_PAGE_SIZE, pageSize);
+        req.setAttribute("totalPages", totalPages);
+        req.setAttribute(PARAM_SORT_FIELD, sortField);
+        req.setAttribute(PARAM_SORT_DIR, sortDir);
+        req.setAttribute("isCollectionPaginated", true);
+        req.setAttribute("baseFilterQuery", buildBaseFilterQuery(req));
+    }
+
+    /**
+     * Loads the updated card record(s) matching the requested Scryfall UUID in the user's
+     * collection and sets request attributes for single-card post-update display.
+     *
+     * @param req         the incoming {@link HttpServletRequest} containing the {@code searchTerm} UUID
+     * @param currentUser the authenticated {@link User} entity from the session
+     */
+    private void handleUpdatedCardView(HttpServletRequest req, User currentUser) {
+        GenericDao<Card> cardDao = new GenericDao<>(Card.class);
+        List<Card> updatedCards = cardDao.getByPropertiesEqual(
+                Map.of("user", currentUser, "scryfallUuid", req.getParameter("searchTerm"))
+        );
+        req.setAttribute(ATTR_CARDS, updatedCards);
+        req.setAttribute("totalCardsCount", (long) updatedCards.size());
+        req.setAttribute("isCollectionPaginated", false);
+    }
+
+    /**
+     * Rebuilds the active search filter query string without paging or sorting parameters
      * so pagination links and sort headers preserve every user filter cleanly.
+     *
+     * @param req the incoming {@link HttpServletRequest} containing the active filter parameters
+     * @return a URL-encoded query string of active non-paging filter parameters
      */
     private String buildBaseFilterQuery(HttpServletRequest req) {
         StringBuilder sb = new StringBuilder();
@@ -122,6 +150,14 @@ public class SearchCard extends HttpServlet {
         return sb.toString();
     }
 
+    /**
+     * Parses a raw string parameter into an integer, returning {@code defaultValue} if the
+     * input is {@code null}, blank, or not a valid integer.
+     *
+     * @param raw          the raw string parameter to parse
+     * @param defaultValue the fallback value to return when parsing fails
+     * @return the parsed integer value, or {@code defaultValue} if invalid
+     */
     private int parseIntOrDefault(String raw, int defaultValue) {
         if (!isPresent(raw)) {
             return defaultValue;
@@ -133,6 +169,12 @@ public class SearchCard extends HttpServlet {
         }
     }
 
+    /**
+     * Checks whether a {@link String} is non-null and contains at least one non-whitespace character.
+     *
+     * @param val the {@link String} to inspect
+     * @return {@code true} if {@code value} is not {@code null} and not blank; {@code false} otherwise
+     */
     private boolean isPresent(String val) {
         return val != null && !val.trim().isEmpty();
     }
