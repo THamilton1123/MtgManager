@@ -5,70 +5,20 @@
 <c:import url="/head.jsp" />
 <body>
 
-<!-- Responsive Navigation Bar -->
-<nav class="navbar navbar-inverse">
-    <div class="container-fluid">
-        <div class="navbar-header">
-            <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#results-nav" aria-expanded="false">
-                <span class="sr-only">Toggle navigation</span>
-                <span class="icon-bar"></span>
-                <span class="icon-bar"></span>
-                <span class="icon-bar"></span>
-            </button>
-            <a class="navbar-brand" href="${pageContext.request.contextPath}/">MTG Manager</a>
-        </div>
-
-        <div class="collapse navbar-collapse" id="results-nav">
-            <ul class="nav navbar-nav navbar-right">
-                <li><a href="${pageContext.request.contextPath}/">Home</a></li>
-                <li><a href="${pageContext.request.contextPath}/logOut">Log Out</a></li>
-            </ul>
-        </div>
-    </div>
-</nav>
+<c:import url="/navbar.jsp">
+    <c:param name="containerClass" value="container-fluid" />
+    <c:param name="collapseId" value="results-nav" />
+    <c:param name="showHome" value="true" />
+</c:import>
 
 <div class="container-fluid">
     <c:set var="displayTotalCount" value="${not empty totalCardsCount ? totalCardsCount : cards.size()}" />
     <h2 style="margin-top: 0; margin-bottom: 20px;">${searchLocation} Search Results (${displayTotalCount})</h2>
 
     <c:if test="${isCollectionPaginated}">
-        <c:set var="pagingBaseUrl" value="searchCard?${baseFilterQuery}&sortField=${sortField}&sortDir=${sortDir}" />
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-            <form action="searchCard" method="get" class="form-inline" style="margin: 0;">
-                <c:forEach items="${paramValues}" var="entry">
-                    <c:if test="${entry.key != 'page' && entry.key != 'pageSize'}">
-                        <c:forEach items="${entry.value}" var="val">
-                            <input type="hidden" name="<c:out value='${entry.key}'/>" value="<c:out value='${val}'/>">
-                        </c:forEach>
-                    </c:if>
-                </c:forEach>
-                <input type="hidden" name="page" value="1">
-                <label for="topPageSize" style="margin-right: 6px;">Show</label>
-                <select id="topPageSize" name="pageSize" class="form-control input-sm"
-                        data-paging-base-url="${pagingBaseUrl}">
-                    <option value="10" ${pageSize == 10 ? 'selected' : ''}>10</option>
-                    <option value="25" ${pageSize == 25 ? 'selected' : ''}>25</option>
-                    <option value="50" ${pageSize == 50 ? 'selected' : ''}>50</option>
-                    <option value="100" ${pageSize == 100 ? 'selected' : ''}>100</option>
-                </select>
-                <span style="margin-left: 6px;">entries (Page ${currentPage} of ${totalPages})</span>
-            </form>
-
-            <div class="btn-group btn-group-sm">
-                <a href="${pagingBaseUrl}&pageSize=${pageSize}&page=${currentPage - 1}"
-                   class="btn btn-default ${currentPage <= 1 ? 'disabled' : ''}">Previous</a>
-
-                <c:set var="startPage" value="${currentPage - 2 > 1 ? currentPage - 2 : 1}" />
-                <c:set var="endPage" value="${startPage + 4 < totalPages ? startPage + 4 : totalPages}" />
-                <c:forEach begin="${startPage}" end="${endPage}" var="p">
-                    <a href="${pagingBaseUrl}&pageSize=${pageSize}&page=${p}"
-                       class="btn ${p == currentPage ? 'btn-primary' : 'btn-default'}">${p}</a>
-                </c:forEach>
-
-                <a href="${pagingBaseUrl}&pageSize=${pageSize}&page=${currentPage + 1}"
-                   class="btn btn-default ${currentPage >= totalPages ? 'disabled' : ''}">Next</a>
-            </div>
-        </div>
+        <c:import url="/paginationBar.jsp">
+            <c:param name="position" value="top" />
+        </c:import>
     </c:if>
 
     <div class="table-responsive">
@@ -222,47 +172,9 @@
     </div>
 
     <c:if test="${isCollectionPaginated}">
-        <c:set var="pagingBaseUrl" value="searchCard?${baseFilterQuery}&sortField=${sortField}&sortDir=${sortDir}" />
-        <div class="mtg-sticky-bottom-bar mtg-pagination-bar">
-            <form action="searchCard" method="get" class="form-inline" style="margin: 0;">
-                <c:forEach items="${paramValues}" var="entry">
-                    <c:if test="${entry.key != 'page' && entry.key != 'pageSize'}">
-                        <c:forEach items="${entry.value}" var="val">
-                            <input type="hidden" name="<c:out value='${entry.key}'/>" value="<c:out value='${val}'/>">
-                        </c:forEach>
-                    </c:if>
-                </c:forEach>
-                <input type="hidden" name="page" value="1">
-                <label for="bottomPageSize" style="margin-right: 6px;">Show</label>
-                <select id="bottomPageSize" name="pageSize" class="form-control input-sm"
-                        data-paging-base-url="${pagingBaseUrl}">
-                    <option value="10" ${pageSize == 10 ? 'selected' : ''}>10</option>
-                    <option value="25" ${pageSize == 25 ? 'selected' : ''}>25</option>
-                    <option value="50" ${pageSize == 50 ? 'selected' : ''}>50</option>
-                    <option value="100" ${pageSize == 100 ? 'selected' : ''}>100</option>
-                </select>
-                <span style="margin-left: 6px;">entries (Page ${currentPage} of ${totalPages})</span>
-            </form>
-
-            <button id="stickyBackToTopBtn" type="button" class="btn btn-primary btn-sm">
-                &uarr; Back to Top
-            </button>
-
-            <div class="btn-group btn-group-sm">
-                <a href="${pagingBaseUrl}&pageSize=${pageSize}&page=${currentPage - 1}"
-                   class="btn btn-default ${currentPage <= 1 ? 'disabled' : ''}">Previous</a>
-
-                <c:set var="startPage" value="${currentPage - 2 > 1 ? currentPage - 2 : 1}" />
-                <c:set var="endPage" value="${startPage + 4 < totalPages ? startPage + 4 : totalPages}" />
-                <c:forEach begin="${startPage}" end="${endPage}" var="p">
-                    <a href="${pagingBaseUrl}&pageSize=${pageSize}&page=${p}"
-                       class="btn ${p == currentPage ? 'btn-primary' : 'btn-default'}">${p}</a>
-                </c:forEach>
-
-                <a href="${pagingBaseUrl}&pageSize=${pageSize}&page=${currentPage + 1}"
-                   class="btn btn-default ${currentPage >= totalPages ? 'disabled' : ''}">Next</a>
-            </div>
-        </div>
+        <c:import url="/paginationBar.jsp">
+            <c:param name="position" value="bottom" />
+        </c:import>
     </c:if>
 </div>
 
