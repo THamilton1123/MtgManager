@@ -10,7 +10,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class ScryfallSearchCriteriaTest {
+class SearchCriteriaTest {
 
     /**
      * Creates a lightweight dynamic {@link Proxy} implementation of {@link HttpServletRequest}
