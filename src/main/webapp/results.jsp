@@ -5,27 +5,11 @@
 <c:import url="/head.jsp" />
 <body>
 
-<!-- Responsive Navigation Bar -->
-<nav class="navbar navbar-inverse">
-    <div class="container-fluid">
-        <div class="navbar-header">
-            <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#results-nav" aria-expanded="false">
-                <span class="sr-only">Toggle navigation</span>
-                <span class="icon-bar"></span>
-                <span class="icon-bar"></span>
-                <span class="icon-bar"></span>
-            </button>
-            <a class="navbar-brand" href="${pageContext.request.contextPath}/">MTG Manager</a>
-        </div>
-
-        <div class="collapse navbar-collapse" id="results-nav">
-            <ul class="nav navbar-nav navbar-right">
-                <li><a href="${pageContext.request.contextPath}/">Home</a></li>
-                <li><a href="${pageContext.request.contextPath}/logOut">Log Out</a></li>
-            </ul>
-        </div>
-    </div>
-</nav>
+<c:import url="/navbar.jsp">
+    <c:param name="containerClass" value="container-fluid" />
+    <c:param name="collapseId" value="results-nav" />
+    <c:param name="showHome" value="true" />
+</c:import>
 
 <div class="container-fluid">
     <c:set var="displayTotalCount" value="${not empty totalCardsCount ? totalCardsCount : cards.size()}" />
