@@ -18,20 +18,31 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.annotation.*;
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * A simple servlet to browse an MTG card collection.
+ * Servlet to search the Scryfall API and display paginated card results.
  * @author thamilton12
  */
-
 @WebServlet(
         urlPatterns = {"/searchScryfall"}
 )
-
 public class SearchScryfall extends HttpServlet {
+
+    private static final int DEFAULT_PAGE_SIZE = 10;
+    private static final Set<Integer> ALLOWED_PAGE_SIZES = Set.of(10, 25, 50, 100);
+    private static final String PARAM_PAGE_SIZE = "pageSize";
+    private static final String PARAM_SORT_FIELD = "sortField";
+    private static final String PARAM_SORT_DIR = "sortDir";
+    private static final Set<String> PAGING_PARAMS = Set.of("page", PARAM_PAGE_SIZE, PARAM_SORT_FIELD, PARAM_SORT_DIR);
+
     private final Logger logger;
     private final ObjectMapper mapper;
     private final ScryfallDao scryfallDao;
@@ -45,28 +56,144 @@ public class SearchScryfall extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-
         String submitAction = req.getParameter("submit");
-        JsonNode dataArrayNode = null;
-
-        if ("search".equals(submitAction)) {
-            SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
-            if (scryfallDao.buildQueryString(criteria).isEmpty()) {
-                resp.sendRedirect("index.jsp");
-                return;
-            }
-            dataArrayNode = scryfallDao.searchScryfall(criteria);
-
+        if (!"search".equals(submitAction)) {
+            resp.sendRedirect("index.jsp");
+            return;
         }
 
-        List<Printing> returnedPrintings = convertDataNodeToPrintingList(dataArrayNode);
-        List<Card> returnedCards = convertPrintingListToCardList(returnedPrintings, dataArrayNode);
+        SearchCriteria criteria = SearchCriteria.buildCriteriaFromRequest(req);
+        if (scryfallDao.buildQueryString(criteria).isEmpty()) {
+            resp.sendRedirect("index.jsp");
+            return;
+        }
 
-        req.setAttribute("cards", returnedCards);
+        JsonNode dataArrayNode = scryfallDao.searchScryfall(criteria);
+        List<Printing> returnedPrintings = convertDataNodeToPrintingList(dataArrayNode);
+        List<Card> allCards = convertPrintingListToCardList(returnedPrintings, dataArrayNode);
+
+        applyPaginationAndSorting(req, allCards);
         req.setAttribute("searchLocation", "Scryfall");
 
         RequestDispatcher dispatcher = req.getRequestDispatcher("/results.jsp");
         dispatcher.forward(req, resp);
+    }
+
+    /**
+     * Sorts the retrieved Scryfall {@link Card} list, slices the requested page, and
+     * populates pagination and sorting request attributes for {@code results.jsp}.
+     *
+     * @param req      the incoming {@link HttpServletRequest}
+     * @param allCards the complete list of matching {@link Card} objects from Scryfall
+     */
+    private void applyPaginationAndSorting(HttpServletRequest req, List<Card> allCards) {
+        int page = Math.max(1, parseIntOrDefault(req.getParameter("page"), 1));
+        int rawSize = parseIntOrDefault(req.getParameter(PARAM_PAGE_SIZE), DEFAULT_PAGE_SIZE);
+        int pageSize = ALLOWED_PAGE_SIZES.contains(rawSize) ? rawSize : DEFAULT_PAGE_SIZE;
+
+        String rawSortField = req.getParameter(PARAM_SORT_FIELD);
+        String sortField = (rawSortField != null && !rawSortField.trim().isEmpty())
+                ? rawSortField.trim()
+                : "cardName";
+        String sortDir = "desc".equalsIgnoreCase(req.getParameter(PARAM_SORT_DIR)) ? "desc" : "asc";
+
+        sortCards(allCards, sortField, "desc".equals(sortDir));
+
+        long totalCount = allCards.size();
+        int totalPages = (int) Math.max(1, Math.ceil((double) totalCount / pageSize));
+        if (page > totalPages) {
+            page = totalPages;
+        }
+
+        int fromIndex = Math.min((page - 1) * pageSize, allCards.size());
+        int toIndex = Math.min(fromIndex + pageSize, allCards.size());
+        List<Card> pageSlice = allCards.subList(fromIndex, toIndex);
+
+        req.setAttribute("cards", pageSlice);
+        req.setAttribute("totalCardsCount", totalCount);
+        req.setAttribute("currentPage", page);
+        req.setAttribute(PARAM_PAGE_SIZE, pageSize);
+        req.setAttribute("totalPages", totalPages);
+        req.setAttribute(PARAM_SORT_FIELD, sortField);
+        req.setAttribute(PARAM_SORT_DIR, sortDir);
+        req.setAttribute("isPaginated", true);
+        req.setAttribute("pagingServlet", "searchScryfall");
+        req.setAttribute("baseFilterQuery", buildBaseFilterQuery(req));
+    }
+
+    /**
+     * Sorts {@code cards} in place by the selected table column and direction.
+     *
+     * @param cards      the mutable list of {@link Card} objects to sort
+     * @param sortField  the column identifier ({@code "scryfallUuid"}, {@code "cardCmc"}, {@code "cardType"}, or {@code "cardName"})
+     * @param descending {@code true} for descending order, {@code false} for ascending
+     */
+    private void sortCards(List<Card> cards, String sortField, boolean descending) {
+        Comparator<Card> comparator;
+        switch (sortField) {
+            case "scryfallUuid":
+                comparator = Comparator.comparing(Card::getScryfallUuid, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+                break;
+            case "cardCmc":
+                comparator = Comparator.comparing(Card::getCardCmc, Comparator.nullsLast(Integer::compareTo));
+                break;
+            case "cardType":
+                comparator = Comparator.comparing(Card::getCardType, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+                break;
+            case "cardName":
+            default:
+                comparator = Comparator.comparing(Card::getCardName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+                break;
+        }
+        if (descending) {
+            comparator = comparator.reversed();
+        }
+        cards.sort(comparator);
+    }
+
+    /**
+     * Rebuilds the active search filter query string without paging or sorting parameters
+     * so pagination links and sort headers preserve every user filter cleanly.
+     *
+     * @param req the incoming {@link HttpServletRequest} containing the active filter parameters
+     * @return a URL-encoded query string of active non-paging filter parameters
+     */
+    private String buildBaseFilterQuery(HttpServletRequest req) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String[]> entry : req.getParameterMap().entrySet()) {
+            String key = entry.getKey();
+            if (PAGING_PARAMS.contains(key)) {
+                continue;
+            }
+            for (String val : entry.getValue()) {
+                if (sb.length() > 0) {
+                    sb.append('&');
+                }
+                sb.append(URLEncoder.encode(key, StandardCharsets.UTF_8))
+                        .append('=')
+                        .append(URLEncoder.encode(val != null ? val : "", StandardCharsets.UTF_8));
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Parses a raw string parameter into an integer, returning {@code defaultValue} if the
+     * input is {@code null}, blank, or not a valid integer.
+     *
+     * @param raw          the raw string parameter to parse
+     * @param defaultValue the fallback value to return when parsing fails
+     * @return the parsed integer value, or {@code defaultValue} if invalid
+     */
+    private int parseIntOrDefault(String raw, int defaultValue) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return defaultValue;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
     }
 
     /**

@@ -3,10 +3,10 @@
 <c:set var="selectId" value="${barPos == 'bottom' ? 'bottomPageSize' : 'topPageSize'}" />
 <c:set var="wrapperClass" value="${barPos == 'bottom' ? 'mtg-sticky-bottom-bar mtg-pagination-bar' : ''}" />
 <c:set var="wrapperStyle" value="${barPos == 'bottom' ? '' : 'display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;'}" />
-<c:set var="pagingBaseUrl" value="searchCard?${baseFilterQuery}&sortField=${sortField}&sortDir=${sortDir}" />
+<c:set var="pagingBaseUrl" value="${pagingServlet}?${baseFilterQuery}&sortField=${sortField}&sortDir=${sortDir}" />
 
 <div class="${wrapperClass}" style="${wrapperStyle}">
-    <form action="searchCard" method="get" class="form-inline" style="margin: 0;">
+    <form action="${pagingServlet}" method="get" class="form-inline" style="margin: 0;">
         <c:forEach items="${paramValues}" var="entry">
             <c:if test="${entry.key != 'page' && entry.key != 'pageSize'}">
                 <c:forEach items="${entry.value}" var="val">
