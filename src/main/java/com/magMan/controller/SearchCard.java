@@ -103,7 +103,8 @@ public class SearchCard extends HttpServlet {
         req.setAttribute("totalPages", totalPages);
         req.setAttribute(PARAM_SORT_FIELD, sortField);
         req.setAttribute(PARAM_SORT_DIR, sortDir);
-        req.setAttribute("isCollectionPaginated", true);
+        req.setAttribute("isPaginated", true);
+        req.setAttribute("pagingServlet", "searchCard");
         req.setAttribute("baseFilterQuery", buildBaseFilterQuery(req));
     }
 
@@ -121,7 +122,7 @@ public class SearchCard extends HttpServlet {
         );
         req.setAttribute(ATTR_CARDS, updatedCards);
         req.setAttribute("totalCardsCount", (long) updatedCards.size());
-        req.setAttribute("isCollectionPaginated", false);
+        req.setAttribute("isPaginated", false);
     }
 
     /**
