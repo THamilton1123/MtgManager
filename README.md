@@ -1,5 +1,8 @@
 # Tim Hamilton Individual Project
 
+### Video Presentation Link
+https://drive.google.com/file/d/1dWJO2Tpn6xGOFVSSxzaOQW_aLWQgVb-k/view?usp=sharing
+
 ### Problem Statement
 
 I want to create a manager for a user's personal collection of trading cards.
